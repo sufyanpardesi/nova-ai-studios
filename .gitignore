@@ -1,0 +1,25 @@
+# Local data and secrets — never commit
+data/
+*.db
+*.db-wal
+*.db-shm
+backups/
+secret_key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Environment files that may hold credentials
+.env
+.env.local
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+*.log

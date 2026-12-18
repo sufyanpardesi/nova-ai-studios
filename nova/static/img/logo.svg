@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="NOVA monogram">
+  <defs>
+    <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f5dfa0"/>
+      <stop offset="1" stop-color="#c9a227"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="45" height="45" rx="13" fill="#081120" stroke="#1c2b45"/>
+  <path d="M14 34V14h4.4l11.2 13.1V14H34v20h-4.4L18.4 20.9V34z" fill="url(#emerald)"/>
+  <circle cx="36.5" cy="11.5" r="3" fill="url(#gold)"/>
+  <path d="M11 39.5h26" stroke="url(#gold)" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>
+</svg>

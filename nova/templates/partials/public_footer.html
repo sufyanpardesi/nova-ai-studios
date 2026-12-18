@@ -1,0 +1,45 @@
+{% from "partials/ui.html" import icon, brand %}
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__grid">
+      <div>
+        {{ brand() }}
+        <p class="site-footer__note">{{ app_tagline }} A multi-user workspace that keeps every channel, studio and video private to its owner.</p>
+      </div>
+      <div>
+        <h3>Platform</h3>
+        <ul>
+          <li><a href="{{ url_for('public.landing') }}#studios">Content studios</a></li>
+          <li><a href="{{ url_for('public.landing') }}#platform">Architecture</a></li>
+          <li><a href="{{ url_for('public.landing') }}#roadmap">Roadmap</a></li>
+          {% if current_user %}
+          <li><a href="{{ url_for('dashboard.overview') }}">Dashboard</a></li>
+          {% else %}
+          <li><a href="{{ url_for('auth.register') }}">Create account</a></li>
+          {% endif %}
+        </ul>
+      </div>
+      <div>
+        <h3>Trust</h3>
+        <ul>
+          <li><a href="{{ url_for('public.landing') }}#security">Security model</a></li>
+          <li><a href="{{ url_for('public.landing') }}#privacy">Privacy</a></li>
+          <li><a href="{{ url_for('public.landing') }}#free">Free-only policy</a></li>
+          <li><a href="{{ url_for('auth.login') }}">Sign in</a></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Status</h3>
+        <ul>
+          <li><span class="badge badge--live"><span class="dot"></span> Phase {{ phase }} live</span></li>
+          <li><span class="badge badge--off">Google OAuth: not configured</span></li>
+          <li><span class="badge badge--off">YouTube: not connected</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="site-footer__bottom">
+      <p>NOVA AI Studios is an independent project. It is not affiliated with Google or YouTube. No AI provider, voice engine or channel integration is connected in Phase 1. No analytics or trend numbers are invented.</p>
+      <p>© {{ current_year }} NOVA AI Studios · v{{ app_version }}</p>
+    </div>
+  </div>
+</footer>

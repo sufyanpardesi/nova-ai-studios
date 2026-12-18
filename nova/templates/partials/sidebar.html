@@ -1,0 +1,45 @@
+<aside class="sidebar" id="studio-sidebar" data-sidebar aria-label="Studio navigation">
+  <div class="sidebar__brand">
+    <a class="brand" href="{{ url_for('dashboard.overview') }}" aria-label="{{ app_name }} dashboard">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="36" height="36">
+      <span class="brand-text">
+        <span class="brand-name">NOVA <span>AI</span></span>
+        <span class="brand-sub">Studios</span>
+      </span>
+    </a>
+    <button class="sidebar__close" type="button" data-sidebar-close aria-label="Close navigation">
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-close"></use></svg>
+    </button>
+  </div>
+
+  {% for section in nav_sections %}
+  <div class="nav-section">
+    <div class="nav-label">{{ section.label }}</div>
+    {% for item in section["items"] %}
+    {% set is_active = active_endpoint == item.endpoint %}
+    <a class="nav-item {{ 'is-active' if is_active }}" href="{{ url_for(item.endpoint) }}" {% if is_active %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-{{ item.icon }}"></use></svg>
+      <span>{{ item.label }}</span>
+      {% if item.phase and item.phase > 1 %}
+      <span class="nav-dot" title="Planned for Phase {{ item.phase }}"></span>
+      <span class="sr-only">Planned for Phase {{ item.phase }}</span>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+
+  <div class="sidebar__foot">
+    <div class="sidebar__policy">
+      <strong><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-sparkle"></use></svg> Free-only build</strong>
+      <p>No billing. No paid API is required. Planned modules stay marked until they are genuinely connected.</p>
+    </div>
+    <div class="sidebar__user">
+      <span class="avatar">{{ current_user.display_name|initials }}</span>
+      <div class="sidebar__user-meta">
+        <strong>{{ current_user.display_name }}</strong>
+        <span>{{ current_user.email }}</span>
+      </div>
+    </div>
+  </div>
+</aside>

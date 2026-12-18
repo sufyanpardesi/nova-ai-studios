@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Two-factor verification — {{ app_name }}{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<main id="main" class="auth-shell">
+  <aside class="auth-aside">
+    <a class="brand" href="{{ url_for('public.landing') }}" aria-label="{{ app_name }} home">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="38" height="38">
+      <span class="brand-text">
+        <span class="brand-name">NOVA <span>AI</span></span>
+        <span class="brand-sub">Studios</span>
+      </span>
+    </a>
+    <div class="auth-aside__body">
+      <span class="badge badge--live"><span class="dot"></span> Second factor required</span>
+      <h1>Password accepted. <em>Prove</em> it is you.</h1>
+      <p>Your password alone cannot open this account. Use the authenticator app you enrolled, or a single-use recovery code.</p>
+      <ul class="auth-points">
+        <li>{{ icon('shield') }} TOTP codes rotate every 30 seconds</li>
+        <li>{{ icon('key') }} Recovery codes work once and are then deleted</li>
+        <li>{{ icon('clock') }} This challenge expires in 10 minutes</li>
+      </ul>
+    </div>
+    <div class="auth-aside__foot"><span>No SMS fees</span><span>v{{ app_version }}</span></div>
+  </aside>
+
+  <section class="auth-main">
+    <div class="auth-top">
+      <a class="brand" href="{{ url_for('public.landing') }}" aria-label="{{ app_name }} home">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="36" height="36">
+        <span class="brand-text">
+          <span class="brand-name">NOVA <span>AI</span></span>
+          <span class="brand-sub">Studios</span>
+        </span>
+      </a>
+      <form method="post" action="{{ url_for('auth.cancel_two_factor') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-quiet btn-sm" type="submit">Cancel</button>
+      </form>
+    </div>
+
+    <div class="auth-main__inner">
+      <span class="eyebrow">{{ icon('shield') }} Two-factor authentication</span>
+      <h2>Enter your code.</h2>
+      <p class="auth-main__sub">Signing in as <strong>{{ email }}</strong> on this device.</p>
+
+      <div class="auth-card">
+        {% if errors %}
+        <div class="error-summary" role="alert">
+          <strong>{{ icon('alert') }} Verification failed</strong>
+          <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        <form method="post" action="{{ url_for('auth.two_factor') }}" class="form-stack" data-single-submit>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field">
+            <label for="totp-code">Authenticator code or recovery code</label>
+            <input id="totp-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="24" required autofocus placeholder="123456 or ABCDE-12345">
+            <p class="hint">Six digits from your authenticator app, or one unused recovery code.</p>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary btn-block" type="submit">Verify and sign in {{ icon('arrow') }}</button>
+          </div>
+        </form>
+      </div>
+
+      <p class="auth-note">Lost your device? Use a recovery code. If all codes are used, the owner must restore account access through a verified email reset.</p>
+    </div>
+    <div class="auth-main__foot">
+      <span>© {{ current_year }} NOVA AI Studios</span>
+      <a href="{{ url_for('public.landing') }}">Back to landing page</a>
+    </div>
+  </section>
+</main>
+{% endblock %}

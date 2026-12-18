@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% set studio_icons = {
+  'islamic': 'book', 'cartoon': 'children', 'story': 'studio', 'comedy': 'laugh',
+  'facts': 'bulb', 'motivation': 'flame', 'trending': 'trend', 'custom': 'palette'
+} %}
+
+{% block title %}NOVA AI Studios — One Platform. Multiple Studios. Unlimited Creativity.{% endblock %}
+{% block body_class %}landing-body{% endblock %}
+
+{% block content %}
+<main id="main" class="landing-main">
+
+  <section class="landing-hero">
+    <div class="container">
+      {% include "partials/flash.html" %}
+      <div class="landing-hero__grid">
+        <div class="landing-hero__copy">
+          <span class="badge badge--live"><span class="dot"></span> Phase {{ phase }} foundation is live</span>
+          <h1>One platform. Multiple studios. <em>Unlimited creativity.</em></h1>
+          <p class="hero-sub">
+            NOVA AI Studios is a multi-user production workspace for original YouTube content.
+            Each creator gets an isolated account, independent channel settings and dedicated
+            studios. <strong>Free by design, private by default, honest about what is not connected.</strong>
+          </p>
+          <div class="hero-actions">
+            {% if current_user %}
+            <a class="btn btn-primary" href="{{ url_for('dashboard.overview') }}">Open your studio {{ icon('arrow') }}</a>
+            {% else %}
+            <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Create your free account {{ icon('arrow') }}</a>
+            {% endif %}
+            <a class="btn btn-outline" href="#studios">{{ icon('studio') }} Explore the studios</a>
+          </div>
+          <div class="hero-trust">
+            <span>{{ icon('check') }} Free-only policy</span>
+            <span>{{ icon('lock') }} Private uploads by default</span>
+            <span>{{ icon('shield') }} Strict per-user isolation</span>
+            <span>{{ icon('info') }} No fabricated analytics</span>
+          </div>
+        </div>
+
+        <div class="console" aria-hidden="true">
+          <div class="window">
+            <div class="window__bar">
+              <span class="window__dot"></span>
+              <span class="window__dot"></span>
+              <span class="window__dot"></span>
+              <span class="window__title">Studio console</span>
+              <span class="window__tag badge badge--gold">Interface preview</span>
+            </div>
+            <div class="window__body">
+              <div class="mini-side">
+                <div class="mini-side__brand">
+                  <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="">
+                  NOVA
+                </div>
+                <div class="mini-side__item is-active">{{ icon('grid') }} Overview</div>
+                <div class="mini-side__item">{{ icon('youtube') }} My Channels</div>
+                <div class="mini-side__item">{{ icon('studio') }} Content Studios</div>
+                <div class="mini-side__item">{{ icon('trend') }} Trend Research</div>
+                <div class="mini-side__item">{{ icon('library') }} Video Library</div>
+                <div class="mini-side__foot">Free-only build. No billing, ever.</div>
+              </div>
+              <div class="mini-main">
+                <span class="eyebrow">Foundation · Phase 1</span>
+                <h3>Your studio is ready.</h3>
+                <p class="mini-main__sub">Real empty states, not simulated numbers.</p>
+                <div class="mini-status">
+                  <div class="mini-status__row">{{ icon('user') }} Google sign-in <b>Not configured</b></div>
+                  <div class="mini-status__row">{{ icon('youtube') }} YouTube channel <b>Not connected</b></div>
+                  <div class="mini-status__row">{{ icon('generator') }} AI production <b>Phase 6</b></div>
+                </div>
+                <div class="mini-empty">
+                  <strong>No channels connected yet</strong>
+                  Channel OAuth arrives in Phase 3. Nothing is assumed or faked.
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="console-note">Preview only. The live dashboard reads real database values — all zero until modules are configured.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="studios">
+    <div class="container">
+      <div class="section-head section-head--row">
+        <div>
+          <span class="eyebrow">{{ icon('studio') }} Content studios</span>
+          <h2>A studio for every kind of story.</h2>
+          <p>Eight planned studios, each with its own templates, rules and branding. They are catalogued now and become active in Phase 4 — not switched on early to look finished.</p>
+        </div>
+        <span class="badge badge--gold">{{ studios|length }} studios catalogued</span>
+      </div>
+      <div class="studio-grid">
+        {% for studio in studios %}
+        <article class="studio-card">
+          <div class="studio-card__icon">{{ icon(studio_icons.get(studio.slug, 'studio')) }}</div>
+          <h3>{{ studio.name }}</h3>
+          <p>{{ studio.tagline }}</p>
+          <div class="studio-card__foot">
+            <span class="badge badge--soon">Phase {{ studio.phase }}</span>
+            <span>Not active yet</span>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="platform">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">{{ icon('database') }} Built as a platform</span>
+        <h2>Not a single-user demo with a login screen.</h2>
+        <p>NOVA is designed from the database upward for multiple creators. Ownership is explicit on every record, and the database enforces it — not only the interface.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          {{ icon('user') }}
+          <h3>Multi-user from day one</h3>
+          <p>Accounts, channels, scripts, videos and upload history all belong to one user. Child tables reference the owner so mixed-owner rows are rejected.</p>
+        </article>
+        <article class="feature">
+          {{ icon('check') }}
+          <h3>Human approval first</h3>
+          <p>Review and approval sit between production and any upload queue. Nothing is published automatically, and public visibility needs a separate owner action.</p>
+        </article>
+        <article class="feature">
+          {{ icon('lock') }}
+          <h3>Private by default</h3>
+          <p>Every upload row is constrained to private visibility at the database level. The application has no path that quietly publishes content.</p>
+        </article>
+        <article class="feature">
+          {{ icon('sparkle') }}
+          <h3>Free-only architecture</h3>
+          <p>Local SQLite, local processing and free/open-source tooling. No subscription, no billing details, no paid API quietly required.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="security">
+    <div class="container split">
+      <div>
+        <span class="eyebrow">{{ icon('shield') }} Security foundation</span>
+        <h2 class="split-title">Security is part of the foundation, not a Phase 9 patch.</h2>
+        <ul class="check-list">
+          <li>{{ icon('check') }}<span><strong>Server-side sessions.</strong> Opaque tokens are stored as SHA-256 hashes; the cookie is HttpOnly and SameSite=Lax.</span></li>
+          <li>{{ icon('check') }}<span><strong>Passwords are never stored.</strong> Scrypt hashing with a per-user salt. Gmail passwords are never requested or collected.</span></li>
+          <li>{{ icon('check') }}<span><strong>CSRF and XSS defences.</strong> Every state-changing form carries a token; templates auto-escape and responses send a strict CSP.</span></li>
+          <li>{{ icon('check') }}<span><strong>Rate-limited sign-in.</strong> Sensitive endpoints are throttled per device and per account identifier.</span></li>
+          <li>{{ icon('check') }}<span><strong>Audit events and data controls.</strong> Security events are recorded, and you can export or delete your own account data.</span></li>
+        </ul>
+        <div class="safety-note">
+          {{ icon('info') }}
+          <span>Phase 1 uses an interim email/password sign-in while the official Google OAuth flow is prepared. Google credentials are not requested in chat and no OAuth secret exists in this project.</span>
+        </div>
+      </div>
+      <div class="policy-panel" id="privacy">
+        <div class="policy-panel__head">
+          {{ icon('database') }}
+          <div>
+            <h3>Live configuration</h3>
+            <p class="form-note">Actual state on this installation</p>
+          </div>
+        </div>
+        <div class="policy-panel__rows">
+          <div class="policy-row"><span>Database</span><span>Local SQLite · WAL</span></div>
+          <div class="policy-row"><span>Hosting</span><span>This device</span></div>
+          <div class="policy-row"><span>Auth cookie</span><span>HttpOnly · server-side session</span></div>
+          <div class="policy-row"><span>Google sign-in</span><span class="badge badge--off">Not configured</span></div>
+          <div class="policy-row"><span>YouTube connection</span><span class="badge badge--off">Not connected</span></div>
+          <div class="policy-row"><span>AI providers</span><span class="badge badge--off">Not configured</span></div>
+          <div class="policy-row"><span>Uploads</span><span>Private only · disabled in Phase 1</span></div>
+          <div class="policy-row"><span>Analytics</span><span>No data · nothing invented</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="free">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">{{ icon('sparkle') }} Free-only policy</span>
+        <h2>Free for creators, honest about limits.</h2>
+        <p>NOVA will not hide a paid dependency behind a “free” button. External services have their own quotas, and device rendering has real limits. Both are documented rather than disguised.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          {{ icon('check') }}
+          <h3>No subscription</h3>
+          <p>Core account and dashboard features require no payment. No billing form is part of registration.</p>
+        </article>
+        <article class="feature">
+          {{ icon('lock') }}
+          <h3>No payment details</h3>
+          <p>You will never be asked for card details to use the platform. External free tiers remain external.</p>
+        </article>
+        <article class="feature">
+          {{ icon('database') }}
+          <h3>Local first</h3>
+          <p>SQLite and FFmpeg run on this device where practical, reducing dependence on paid cloud inference.</p>
+        </article>
+        <article class="feature">
+          {{ icon('info') }}
+          <h3>Limits disclosed</h3>
+          <p>When a service cannot run reliably for free, it is marked unavailable or replaced with a local option.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="roadmap">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">{{ icon('history') }} Honest roadmap</span>
+        <h2>Built gradually. Tested before it is called finished.</h2>
+        <p>Nine phases, in order. Phase 1 is delivered. Every later module stays visibly unfinished until its tests actually pass.</p>
+      </div>
+      <div class="roadmap">
+        <div class="roadmap__item roadmap__item--done">
+          <span class="roadmap__phase">Phase 1</span>
+          <div><h3>Foundation and dashboard</h3><p>Accounts, sessions, isolated schema, premium responsive shell and real empty states.</p></div>
+          <span class="badge badge--live"><span class="dot"></span> Delivered</span>
+        </div>
+        <div class="roadmap__item">
+          <span class="roadmap__phase">Phase 2</span>
+          <div><h3>Authentication and multi-user security</h3><p>Official Google OAuth, revocation, security tests and production hardening.</p></div>
+          <span class="badge badge--gold">Next</span>
+        </div>
+        <div class="roadmap__item">
+          <span class="roadmap__phase">Phase 3</span>
+          <div><h3>YouTube channel manager</h3><p>Least-privilege channel connection with independent preferences.</p></div>
+          <span class="badge badge--off">Planned</span>
+        </div>
+        <div class="roadmap__item">
+          <span class="roadmap__phase">Phase 4</span>
+          <div><h3>Content studios</h3><p>Eight modular studios with source verification and content rules.</p></div>
+          <span class="badge badge--off">Planned</span>
+        </div>
+        <div class="roadmap__item">
+          <span class="roadmap__phase">Phase 5–7</span>
+          <div><h3>Intelligence, production and research</h3><p>Channel insight, FFmpeg pipeline, voice, subtitles and sourced trend research.</p></div>
+          <span class="badge badge--off">Planned</span>
+        </div>
+        <div class="roadmap__item">
+          <span class="roadmap__phase">Phase 8–9</span>
+          <div><h3>Library, private uploads and assistant</h3><p>Review, rendering queue, private delivery, history and a future studio assistant.</p></div>
+          <span class="badge badge--off">Planned</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="container">
+    <section class="cta-band">
+      <div class="cta-band__inner">
+        <div>
+          <span class="eyebrow">{{ icon('sparkle') }} Start with the foundation</span>
+          <h2>Your studio is empty today. That is the honest starting point.</h2>
+          <p>Create an account, shape your profile and watch each module light up only when it is genuinely connected and tested.</p>
+        </div>
+        <div class="hero-actions hero-actions--flush">
+          {% if current_user %}
+          <a class="btn btn-primary" href="{{ url_for('dashboard.overview') }}">Open dashboard {{ icon('arrow') }}</a>
+          {% else %}
+          <a class="btn btn-gold" href="{{ url_for('auth.register') }}">Create free account {{ icon('arrow') }}</a>
+          <a class="btn btn-outline" href="{{ url_for('auth.login') }}">Sign in</a>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+  </div>
+
+</main>
+{% endblock %}

@@ -1,0 +1,183 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}My Channels{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}My Channels{% endblock %}
+
+{% block content %}
+<div class="module-hero">
+  <div class="module-hero__icon">{{ icon(module.icon) }}</div>
+  <div>
+    <span class="eyebrow">{{ module.eyebrow }}</span>
+    <h1>{{ module.title }}</h1>
+    <p>Connect your own YouTube channel with official Google OAuth (read-only). NOVA only reads channel info you authorized — it never uploads, edits, or deletes anything on YouTube.</p>
+    <div class="module-meta">
+      <span class="badge badge--gold">Phase {{ module.phase }}</span>
+      <span class="badge {{ 'badge--live' if youtube_status.enabled else 'badge--off' }}">{{ 'Connect enabled' if youtube_status.enabled else 'Setup required' }}</span>
+      <span class="badge badge--off">Read-only access</span>
+    </div>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('info') }}
+  <div>
+    <strong>Current status</strong>
+    {{ youtube_status.reason }}
+  </div>
+</div>
+
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>Connect a YouTube channel</h2>
+        <p>Official Google authorization. You can connect multiple channels.</p>
+      </div>
+      {{ icon('youtube') }}
+    </div>
+    <div class="card__body">
+      <ul class="bullet-list">
+        <li>{{ icon('check') }}<span>Uses official Google OAuth (Authorization Code + PKCE) and YouTube Data API read-only scope.</span></li>
+        <li>{{ icon('check') }}<span>NOVA never asks for your Google password and never sees it.</span></li>
+        <li>{{ icon('check') }}<span>Tokens are stored server-side encrypted at rest. Tokens are never shown in the browser.</span></li>
+        <li>{{ icon('check') }}<span>No uploads, no publishing, no channel setting changes, no metadata edits.</span></li>
+      </ul>
+      <div class="safety-note safety-note--gold">
+        {{ icon('shield') }}
+        <span>A successful Google sign-in does not connect a YouTube channel. Channel connection is a separate authorization and is verified by the YouTube API response.</span>
+      </div>
+      {% if youtube_status.enabled %}
+      <form method="post" action="{{ url_for('modules.youtube_connect') }}" class="form-actions mt-16">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary" type="submit">{{ icon('youtube') }} Connect YouTube Channel</button>
+      </form>
+      {% else %}
+      <div class="safety-note" class="mt-16">
+        {{ icon('lock') }}
+        <span>Connect is disabled until the owner configures Google OAuth credentials, redirect URI, and a token encryption key. See the setup note below.</span>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Configuration state</h2>
+          <p>Real runtime status (no secrets shown)</p>
+        </div>
+        {{ icon('database') }}
+      </div>
+      <div class="card__body">
+        <div class="status-list">
+          <div class="status-row"><span>YouTube OAuth enabled</span><strong>{{ 'Yes' if youtube_status.enabled else 'No' }}</strong></div>
+          <div class="status-row"><span>Credentials configured</span><strong>{{ 'Yes' if youtube_status.configured else 'No' }}</strong></div>
+          <div class="status-row"><span>Encryption key ready</span><strong>{{ 'Yes' if youtube_status.key_ready else 'No' }}</strong></div>
+          <div class="status-row"><span>Redirect URI configured</span><strong>{{ 'Yes' if youtube_status.redirect_uri else 'No' }}</strong></div>
+          <div class="status-row"><span>Connected channels</span><strong>{{ channels|length }}</strong></div>
+          <div class="status-row"><span>Allowed YouTube actions</span><strong>Read-only</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Owner setup (free)</h2>
+          <p>Required before real connection</p>
+        </div>
+        {{ icon('settings') }}
+      </div>
+      <div class="card__body">
+        <ul class="bullet-list">
+          <li>{{ icon('check') }}<span>Set <code>NOVA_YOUTUBE_CLIENT_ID</code> and <code>NOVA_YOUTUBE_CLIENT_SECRET</code> (or reuse Google client vars).</span></li>
+          <li>{{ icon('check') }}<span>Set <code>NOVA_YOUTUBE_REDIRECT_URI</code> to an exact HTTPS callback URL in production.</span></li>
+          <li>{{ icon('check') }}<span>Set <code>NOVA_TOKEN_ENCRYPTION_KEY</code> (32-byte urlsafe base64 or hex).</span></li>
+          <li>{{ icon('check') }}<span>Set <code>NOVA_YOUTUBE_OAUTH_ENABLED=1</code> only after setup.</span></li>
+        </ul>
+        <p class="form-note">YouTube Data API has free quota limits. Quota exhaustion can delay refresh/sync; NOVA will show an error and will not fake data. Do not enable Google Cloud billing for this feature.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<section class="card mt-20">
+  <div class="card__head">
+    <div>
+      <h2>Connected channels</h2>
+      <p>Only channels you authorized are shown. Each channel is isolated to your NOVA account.</p>
+    </div>
+    <span class="badge badge--gold">{{ channels|length }}</span>
+  </div>
+  <div class="card__body">
+    {% if channels %}
+      <div class="gap-16-grid">
+        {% for ch in channels %}
+        <article class="card channel-card">
+          <div class="card__body channel-card__body">
+            <div class="channel-thumb">
+              {% if ch.thumbnail_url %}
+                <img src="{{ ch.thumbnail_url }}" alt="{{ ch.title }} thumbnail">
+              {% else %}
+                {{ icon('youtube') }}
+              {% endif %}
+            </div>
+            <div class="channel-main">
+              <div class="channel-title-row">
+                <h3>{{ ch.title }}</h3>
+                {% if ch.status == 'connected' %}
+                  <span class="badge badge--live">Connected</span>
+                {% else %}
+                  <span class="badge badge--off">Needs reconnect</span>
+                {% endif %}
+              </div>
+              <p class="form-note mb-10">{{ ch.description[:180] ~ ('…' if ch.description|length > 180 else '') if ch.description else 'No channel description returned by YouTube.' }}</p>
+              <div class="status-list">
+                <div class="status-row"><span>Channel ID</span><strong class="break-anywhere">{{ ch.external_id }}</strong></div>
+                <div class="status-row"><span>Handle / custom URL</span><strong>{{ ch.handle or '—' }}</strong></div>
+                <div class="status-row"><span>Channel URL</span><strong><a href="{{ ch.channel_url }}" target="_blank" rel="noopener noreferrer">Open on YouTube</a></strong></div>
+                <div class="status-row"><span>Connected</span><strong>{{ ch.connected_at|fmt_datetime }}</strong></div>
+                <div class="status-row"><span>Last checked</span><strong>{{ ch.last_synced_at|fmt_datetime }}</strong></div>
+                <div class="status-row"><span>Authorization</span><strong>{{ 'Active (read-only)' if ch.status == 'connected' else 'Reconnect required' }}</strong></div>
+              </div>
+            </div>
+          </div>
+          <div class="card__foot channel-foot">
+            <div class="channel-actions">
+              <form method="post" action="{{ url_for('modules.youtube_sync', channel_id=ch.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-ghost btn-sm" type="submit">Refresh info</button>
+              </form>
+              {% if ch.status != 'connected' %}
+              <form method="post" action="{{ url_for('modules.youtube_connect') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-primary btn-sm" type="submit">Reconnect</button>
+              </form>
+              {% endif %}
+            </div>
+            <details>
+              <summary class="btn btn-quiet btn-sm">Disconnect</summary>
+              <div class="disconnect-box">
+                <p class="form-note mb-10">Disconnect will remove this channel from NOVA and delete its stored YouTube authorization tokens from this app. It will not delete or change anything on YouTube.</p>
+                <form method="post" action="{{ url_for('modules.youtube_disconnect', channel_id=ch.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-quiet btn-sm" type="submit">Confirm disconnect</button>
+                </form>
+              </div>
+            </details>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state p-24-0">
+        <div class="empty-state__icon">{{ icon('youtube') }}</div>
+        <h3>No YouTube channel connected</h3>
+        <p>When you connect a channel, NOVA will show its real name, ID, thumbnail and status here. No fake data is shown.</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% macro icon(name, extra='') -%}
+<svg class="icon {{ extra }}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{% macro brand(link_endpoint='public.landing') -%}
+<a class="brand" href="{{ url_for(link_endpoint) }}" aria-label="{{ app_name }} home">
+  <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="38" height="38">
+  <span class="brand-text">
+    <span class="brand-name">NOVA <span>AI</span></span>
+    <span class="brand-sub">Studios</span>
+  </span>
+</a>
+{%- endmacro %}

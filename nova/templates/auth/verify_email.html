@@ -1,0 +1,80 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Email verification{% endblock %}
+{% block breadcrumb %}Account{% endblock %}
+{% block page_title %}Email verification{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('mail') }} Account identity</span>
+    <h1>Email verification</h1>
+    <p>Verification proves you control the address attached to this account. It is separate from your password.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{{ url_for('settings.security') }}">{{ icon('shield') }} Security centre</a>
+  </div>
+</div>
+
+<div class="settings-grid">
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>Current status</h2>
+        <p>Read from the database</p>
+      </div>
+      {{ icon('mail') }}
+    </div>
+    <div class="card__body">
+      <dl class="kv">
+        <div class="kv__row"><dt>Email</dt><dd>{{ user.email }}</dd></div>
+        <div class="kv__row"><dt>Verified</dt><dd>{% if user.email_verified %}<span class="badge badge--live">Verified</span>{% else %}<span class="badge badge--off">Not verified</span>{% endif %}</dd></div>
+        <div class="kv__row"><dt>Verified at</dt><dd>{{ user.email_verified_at|fmt_datetime if user.email_verified_at else '—' }}</dd></div>
+        <div class="kv__row"><dt>Delivery backend</dt><dd>{{ email_status.backend }}</dd></div>
+      </dl>
+      <div class="divider"></div>
+      <p class="form-note">{{ email_status.detail }}</p>
+      {% if not user.email_verified %}
+      <form method="post" action="{{ url_for('auth.resend_verification') }}" data-single-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('mail', 'icon--sm') }} Resend verification link</button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>How verification works</h2>
+          <p>Phase 2 security</p>
+        </div>
+        {{ icon('shield') }}
+      </div>
+      <div class="card__body">
+        <ul class="bullet-list">
+          <li>{{ icon('key') }}<span>A 256-bit random link is created and stored only as a SHA-256 hash.</span></li>
+          <li>{{ icon('clock') }}<span>Links expire after 24 hours and can be used once.</span></li>
+          <li>{{ icon('lock') }}<span>Resending invalidates the previous unused link and is rate limited.</span></li>
+          <li>{{ icon('check') }}<span>Google accounts arrive with a Google-verified email and skip this step.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Local development notes</h2>
+          <p>No fake delivery</p>
+        </div>
+        {{ icon('database') }}
+      </div>
+      <div class="card__body">
+        <p class="form-note">With the default <code>outbox</code> backend, emails are private files under <code>data/outbox/</code>. They are not delivered to an inbox. Run <code>python scripts/mailbox.py</code> to read the newest local message. Production requires explicit SMTP configuration.</p>
+        <p class="form-note">NOVA never claims a message was delivered when the backend failed. The audit log records the backend result without the token.</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

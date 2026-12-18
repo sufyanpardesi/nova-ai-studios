@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#050914">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Studio{% endblock %} — {{ app_name }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="app-body">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="app-shell">
+    {% include "partials/sidebar.html" %}
+    <div class="app-overlay" data-overlay aria-hidden="true"></div>
+
+    <div class="app-main">
+      <header class="topbar">
+        <button class="topbar__menu" type="button" data-menu-toggle aria-controls="studio-sidebar" aria-expanded="false" aria-label="Open studio navigation">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-menu"></use></svg>
+        </button>
+        <div class="topbar__title">
+          <span class="topbar__crumb">{% block breadcrumb %}Studio{% endblock %}</span>
+          <strong>{% block page_title %}Overview{% endblock %}</strong>
+        </div>
+        <div class="topbar__spacer"></div>
+        <div class="topbar__status">
+          <span class="badge badge--live"><span class="dot"></span> Phase {{ phase }}</span>
+          <span class="badge {{ 'badge--live' if google.enabled else 'badge--off' }}">Google: {{ 'enabled' if google.enabled else 'not configured' }}</span>
+        </div>
+        <details class="user-menu">
+          <summary aria-label="Account menu">
+            <span class="avatar">{{ current_user.display_name|initials }}</span>
+            <span class="user-menu__name">{{ current_user.display_name }}</span>
+            <svg class="icon user-menu__chevron" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-chevron"></use></svg>
+          </summary>
+          <div class="user-menu__panel">
+            <div class="user-menu__id">
+              <strong>{{ current_user.display_name }}</strong>
+              <span>{{ current_user.email }}</span>
+            </div>
+            <a href="{{ url_for('settings.account') }}"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-settings"></use></svg> Account settings</a>
+            <a href="{{ url_for('settings.security') }}"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-shield"></use></svg> Security &amp; privacy</a>
+            <a href="{{ url_for('settings.help_page') }}"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-help"></use></svg> Help &amp; support</a>
+            <div class="user-menu__sep"></div>
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit"><svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-logout"></use></svg> Sign out</button>
+            </form>
+          </div>
+        </details>
+      </header>
+
+      <main id="main" class="app-content">
+        {% include "partials/flash.html" %}
+        {% if current_user and not current_user.email_verified %}
+        <div class="notice notice--verify" role="status">
+          <div>
+            <strong>Verify your email address.</strong>
+            {% if current_user.password_auth_enabled %}
+            Your account works, but recovery needs a verified address. Check the local outbox or your inbox, or resend the link from Security &amp; privacy.
+            {% else %}
+            This account signs in with Google and should already be verified. If this notice persists, contact the owner.
+            {% endif %}
+            <a href="{{ url_for('auth.verify_email_status') }}">Verification status</a> ·
+            <a href="{{ url_for('settings.security') }}">Security centre</a>
+          </div>
+        </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <nav class="mobile-nav" aria-label="Mobile studio navigation">
+    <a href="{{ url_for('dashboard.overview') }}" class="{{ 'is-active' if active_endpoint == 'dashboard.overview' }}" {% if active_endpoint == 'dashboard.overview' %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-grid"></use></svg>
+      Overview
+    </a>
+    <a href="{{ url_for('modules.studios') }}" class="{{ 'is-active' if active_endpoint == 'modules.studios' }}" {% if active_endpoint == 'modules.studios' %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-studio"></use></svg>
+      Studios
+    </a>
+    <a href="{{ url_for('modules.library') }}" class="{{ 'is-active' if active_endpoint == 'modules.library' }}" {% if active_endpoint == 'modules.library' %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-library"></use></svg>
+      Library
+    </a>
+    <a href="{{ url_for('settings.account') }}" class="{{ 'is-active' if active_endpoint in ['settings.account', 'settings.security', 'settings.help_page'] }}" {% if active_endpoint in ['settings.account', 'settings.security', 'settings.help_page'] %}aria-current="page"{% endif %}>
+      <svg class="icon" aria-hidden="true"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-settings"></use></svg>
+      Settings
+    </a>
+  </nav>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

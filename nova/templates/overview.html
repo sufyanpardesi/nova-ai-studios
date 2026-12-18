@@ -1,0 +1,274 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Overview{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}Overview{% endblock %}
+
+{% block content %}
+{% set event_labels = {
+  'account.created': 'Account created',
+  'account.signup_completed': 'Registration completed',
+  'login.success': 'Signed in',
+  'login.failed': 'Failed sign-in attempt',
+  'logout': 'Signed out',
+  'profile.updated': 'Profile updated',
+  'password.changed': 'Password changed',
+  'password.change_failed': 'Password change rejected',
+  'session.revoked': 'Session revoked',
+  'session.revoked_others': 'Other sessions revoked',
+  'data.exported': 'Data exported',
+  'account.delete_failed': 'Deletion rejected'
+} %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('grid') }} Studio overview</span>
+    <h1>Welcome back, {{ current_user.display_name }}.</h1>
+    <p>This dashboard reads only your own database rows. Everything below is a real state, including the empty ones.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-outline" href="{{ url_for('modules.channels') }}">{{ icon('youtube') }} Channel setup</a>
+    <a class="btn btn-ghost" href="{{ url_for('settings.help_page') }}">{{ icon('info') }} Phase status</a>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('info') }}
+  <div>
+    <strong>Phase 1 foundation is live. Production integrations are not.</strong>
+    Google sign-in is {{ 'not configured' if not google.enabled else 'enabled' }}, no YouTube channel is connected, and no AI or voice provider is active.
+    <a href="{{ url_for('settings.security') }}">Review the security state</a>.
+  </div>
+</div>
+
+<div class="stats-grid">
+  <article class="stat-card stat-card--emerald">
+    <div class="stat-card__top">
+      <span class="stat-card__label">Connected channels</span>
+      <span class="stat-card__icon">{{ icon('youtube') }}</span>
+    </div>
+    <div class="stat-card__value">{{ summary.counts.channels }}</div>
+    <p class="stat-card__hint">Channel OAuth arrives in Phase 3</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-card__top">
+      <span class="stat-card__label">Videos created</span>
+      <span class="stat-card__icon">{{ icon('library') }}</span>
+    </div>
+    <div class="stat-card__value">{{ summary.counts.videos }}</div>
+    <p class="stat-card__hint">Production pipeline arrives in Phase 6</p>
+  </article>
+  <article class="stat-card stat-card--gold">
+    <div class="stat-card__top">
+      <span class="stat-card__label">Videos in production</span>
+      <span class="stat-card__icon">{{ icon('generator') }}</span>
+    </div>
+    <div class="stat-card__value">{{ summary.counts.in_production }}</div>
+    <p class="stat-card__hint">No render worker is configured</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-card__top">
+      <span class="stat-card__label">Awaiting review</span>
+      <span class="stat-card__icon">{{ icon('check') }}</span>
+    </div>
+    <div class="stat-card__value">{{ summary.counts.awaiting_review }}</div>
+    <p class="stat-card__hint">Human approval is mandatory</p>
+  </article>
+</div>
+
+<div class="dash-grid">
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Production queue</h2>
+          <p>Render jobs that are queued or running</p>
+        </div>
+        <span class="badge badge--off">Empty</span>
+      </div>
+      <div class="card__body--flush">
+        {% if summary.queue %}
+        <div class="activity">
+          {% for job in summary.queue %}
+          <div class="activity__item">
+            <span class="activity__dot">{{ icon('generator') }}</span>
+            <div class="activity__body">
+              <strong>{{ job.title }}</strong>
+              <p>Status: {{ job.status|replace('_', ' ')|title }}</p>
+            </div>
+            <span class="activity__time">{{ job.created_at|fmt_datetime }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+          <span class="empty__icon">{{ icon('generator') }}</span>
+          <h3>No render jobs</h3>
+          <p>The render pipeline, voice engine and FFmpeg worker are not built yet. Nothing is queued or processing.</p>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.generator') }}">See production plan {{ icon('arrow', 'icon--sm') }}</a>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Recent videos</h2>
+          <p>Latest projects owned by this account</p>
+        </div>
+        <a class="btn btn-quiet btn-sm" href="{{ url_for('modules.library') }}">Library {{ icon('arrow', 'icon--sm') }}</a>
+      </div>
+      <div class="card__body--flush">
+        {% if summary.recent_videos %}
+        <div class="activity">
+          {% for video in summary.recent_videos %}
+          <div class="activity__item">
+            <span class="activity__dot">{{ icon('play') }}</span>
+            <div class="activity__body">
+              <strong>{{ video.title }}</strong>
+              <p>{{ 'Short 9:16' if video.format == 'short_9x16' else 'Long-form 16:9' }} · {{ video.status|replace('_', ' ')|title }}</p>
+            </div>
+            <span class="activity__time">{{ video.created_at|fmt_datetime('%d %b %Y') }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+          <span class="empty__icon">{{ icon('play') }}</span>
+          <h3>Your video library is empty</h3>
+          <p>Videos will appear here after a script is produced, reviewed and rendered. That pipeline is not enabled in Phase 1.</p>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.library') }}">Open video library {{ icon('arrow', 'icon--sm') }}</a>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Channel overview</h2>
+          <p>Only channels you have explicitly authorised</p>
+        </div>
+        <span class="badge badge--off">0 connected</span>
+      </div>
+      <div class="card__body--flush">
+        {% if summary.channels %}
+        <div class="channel-list">
+          {% for channel in summary.channels %}
+          <div class="channel-row">
+            <span class="channel-row__avatar">{{ icon('youtube') }}</span>
+            <div class="channel-row__meta">
+              <strong>{{ channel.title }}</strong>
+              <span>{{ channel.handle or 'No handle' }} · connected {{ channel.connected_at|fmt_datetime('%d %b %Y') }}</span>
+            </div>
+            <span class="badge badge--live">Connected</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+          <span class="empty__icon">{{ icon('youtube') }}</span>
+          <h3>No channel connected</h3>
+          <p>Connecting a channel requires the official Google OAuth flow. A Google account never grants access to every channel automatically.</p>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('modules.channels') }}">How channel setup will work {{ icon('arrow', 'icon--sm') }}</a>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Recent activity</h2>
+          <p>Security events recorded for your account</p>
+        </div>
+        {{ icon('shield') }}
+      </div>
+      <div class="card__body--flush">
+        {% if summary.activity %}
+        <div class="activity">
+          {% for item in summary.activity %}
+          <div class="activity__item">
+            <span class="activity__dot">{{ icon('check') }}</span>
+            <div class="activity__body">
+              <strong>{{ event_labels.get(item.event, item.event|replace('.', ' ')|title) }}</strong>
+              <p>{{ item.detail }}</p>
+            </div>
+            <span class="activity__time">{{ item.created_at|fmt_datetime('%d %b, %H:%M') }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty empty--sm">
+          <p>No activity recorded yet.</p>
+        </div>
+        {% endif %}
+      </div>
+      <div class="card__foot">
+        <a class="btn btn-quiet btn-sm" href="{{ url_for('settings.security') }}">Full audit log {{ icon('arrow', 'icon--sm') }}</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Platform readiness</h2>
+          <p>Real integration state</p>
+        </div>
+        <span class="badge badge--gold">Phase {{ phase }}</span>
+      </div>
+      <div class="card__body--flush">
+        <div class="readiness">
+          <div class="readiness__row">
+            <span class="readiness__icon">{{ icon('user') }}</span>
+            <div><strong>Google sign-in</strong><span>Official OAuth flow</span></div>
+            <span class="badge badge--off">Not configured</span>
+          </div>
+          <div class="readiness__row">
+            <span class="readiness__icon">{{ icon('youtube') }}</span>
+            <div><strong>YouTube channel</strong><span>Authorised connection</span></div>
+            <span class="badge badge--off">Not connected</span>
+          </div>
+          <div class="readiness__row">
+            <span class="readiness__icon">{{ icon('generator') }}</span>
+            <div><strong>AI production</strong><span>Voice, visuals, render</span></div>
+            <span class="badge badge--off">Phase 6</span>
+          </div>
+          <div class="readiness__row">
+            <span class="readiness__icon">{{ icon('mail') }}</span>
+            <div><strong>Email delivery</strong><span>Verification and recovery</span></div>
+            <span class="badge badge--off">Not configured</span>
+          </div>
+          <div class="readiness__row">
+            <span class="readiness__icon">{{ icon('upload') }}</span>
+            <div><strong>Upload queue</strong><span>Private visibility only</span></div>
+            <span class="badge badge--live">Locked private</span>
+          </div>
+        </div>
+      </div>
+      <div class="card__foot">
+        <a class="btn btn-quiet btn-sm" href="{{ url_for('settings.help_page') }}">Feature status {{ icon('arrow', 'icon--sm') }}</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Your studios</h2>
+          <p>Catalogued for Phase 4</p>
+        </div>
+        <a class="btn btn-quiet btn-sm" href="{{ url_for('modules.studios') }}">All {{ icon('arrow', 'icon--sm') }}</a>
+      </div>
+      <div class="card__body">
+        <div class="studio-chips">
+          {% for studio in studios %}
+          <a class="studio-chip" href="{{ url_for('modules.studios') }}">{{ icon('studio') }} {{ studio.name|replace(' Studio', '') }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

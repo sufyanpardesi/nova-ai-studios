@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#050914">
+  <meta name="description" content="{% block meta_description %}NOVA AI Studios is a multi-user workspace for planning, producing and privately delivering original YouTube content. One platform. Multiple studios. Unlimited creativity.{% endblock %}">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}{{ app_name }} — {{ app_tagline }}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main">Skip to content</a>
+  {% block header %}{% include "partials/public_header.html" %}{% endblock %}
+  {% block content %}{% endblock %}
+  {% block footer %}{% include "partials/public_footer.html" %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Create your free account — {{ app_name }}{% endblock %}
+{% block body_class %}auth-body{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<main id="main" class="auth-shell">
+  <aside class="auth-aside">
+    <a class="brand" href="{{ url_for('public.landing') }}" aria-label="{{ app_name }} home">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="38" height="38">
+      <span class="brand-text">
+        <span class="brand-name">NOVA <span>AI</span></span>
+        <span class="brand-sub">Studios</span>
+      </span>
+    </a>
+    <div class="auth-aside__body">
+      <span class="badge badge--gold">{{ icon('sparkle') }} Free-only platform</span>
+      <h1>Your own studio, <em>isolated</em> from day one.</h1>
+      <p>Create a free account to hold your profile, channel connections and future video library. Every record is owned by exactly one user.</p>
+      <ul class="auth-points">
+        <li>{{ icon('check') }} No subscription and no payment details</li>
+        <li>{{ icon('shield') }} CSRF protection and rate-limited sign-in</li>
+        <li>{{ icon('database') }} Export or delete your own data</li>
+        <li>{{ icon('youtube') }} Google channel connection planned for Phase 3</li>
+      </ul>
+    </div>
+    <div class="auth-aside__foot">
+      <span>Local-first</span>
+      <span>Private by default</span>
+      <span>v{{ app_version }}</span>
+    </div>
+  </aside>
+
+  <section class="auth-main">
+    <div class="auth-top">
+      <a class="brand" href="{{ url_for('public.landing') }}" aria-label="{{ app_name }} home">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="36" height="36">
+        <span class="brand-text">
+          <span class="brand-name">NOVA <span>AI</span></span>
+          <span class="brand-sub">Studios</span>
+        </span>
+      </a>
+      <a class="btn btn-quiet btn-sm" href="{{ url_for('auth.login') }}">Sign in {{ icon('arrow', 'icon--sm') }}</a>
+    </div>
+
+    <div class="auth-main__inner">
+      {% include "partials/flash.html" %}
+      <span class="eyebrow">{{ icon('sparkle') }} Free account</span>
+      <h2>Create your studio account.</h2>
+      <p class="auth-main__sub">Email/password and official Google sign-in are both supported when configured. Every account stays isolated.</p>
+
+      <div class="auth-card">
+        {% if google.enabled %}
+        <a class="auth-google" href="{{ url_for('auth.google_start') }}">
+          <span class="google-g" aria-hidden="true">G</span>
+          <span><b>Sign up with Google</b><small>Official Google OAuth · openid email profile</small></span>
+          <span class="badge badge--live">Ready</span>
+        </a>
+        {% else %}
+        <button class="auth-google" type="button" disabled>
+          <span class="google-g" aria-hidden="true">G</span>
+          <span><b>Sign up with Google</b><small>Owner configuration required</small></span>
+          <span class="badge badge--soon">Not configured</span>
+        </button>
+        <p class="auth-note">Google sign-in is disabled until the owner configures OAuth credentials and explicitly enables it. No request is sent to Google.</p>
+        {% endif %}
+        <div class="auth-divider">or use email</div>
+
+        {% if errors %}
+        <div class="error-summary" role="alert">
+          <strong>{{ icon('alert') }} Please check these details</strong>
+          <ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('auth.register') }}" class="form-stack" data-single-submit>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field">
+            <label for="reg-name">Display name</label>
+            <input id="reg-name" name="display_name" type="text" value="{{ values.display_name }}" autocomplete="name" maxlength="60" required placeholder="How should your studio address you?">
+          </div>
+          <div class="field">
+            <label for="reg-email">Email address</label>
+            <input id="reg-email" name="email" type="email" value="{{ values.email }}" autocomplete="email" inputmode="email" maxlength="254" required placeholder="you@example.com">
+            <p class="hint">Use a real address you control. A single-use verification link is queued after signup.</p>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="reg-password">Password</label>
+              <div class="password-wrap">
+                <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required placeholder="At least 10 characters">
+                <button class="password-toggle" type="button" data-password-toggle="reg-password" aria-label="Show password" aria-pressed="false">
+                  {{ icon('eye') }}<span class="sr-only">Show password</span>
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="reg-confirm">Confirm password</label>
+              <div class="password-wrap">
+                <input id="reg-confirm" name="confirm_password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required placeholder="Repeat password">
+                <button class="password-toggle" type="button" data-password-toggle="reg-confirm" aria-label="Show password" aria-pressed="false">
+                  {{ icon('eye') }}<span class="sr-only">Show password</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <p class="hint">Use at least 10 characters. Do not reuse your email password — NOVA will never ask for a Gmail password.</p>
+          <label class="checkbox" for="reg-terms">
+            <input id="reg-terms" name="accept_terms" type="checkbox" value="yes" required>
+            <span>I accept the <a href="{{ url_for('public.landing') }}#privacy">privacy and acceptable-use terms</a> and understand this is a Phase 1 foundation build.</span>
+          </label>
+          <div class="form-actions">
+            <button class="btn btn-primary btn-block" type="submit">Create free account {{ icon('arrow') }}</button>
+          </div>
+        </form>
+      </div>
+
+      <p class="auth-note">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>. No card, no subscription.</p>
+    </div>
+
+    <div class="auth-main__foot">
+      <span>© {{ current_year }} NOVA AI Studios</span>
+      <a href="{{ url_for('public.landing') }}">Back to landing page</a>
+    </div>
+  </section>
+</main>
+{% endblock %}

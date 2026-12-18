@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}{{ code }} — {{ app_name }}{% endblock %}
+{% block body_class %}standalone-body{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<main id="main" class="standalone">
+  <div class="standalone__card error-page">
+    <div class="standalone__brand">
+      <a class="brand" href="{{ url_for('public.landing') }}">
+        <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="38" height="38">
+        <span class="brand-text">
+          <span class="brand-name">NOVA <span>AI</span></span>
+          <span class="brand-sub">Studios</span>
+        </span>
+      </a>
+    </div>
+    <div class="standalone__icon">{{ icon('alert') }}</div>
+    <span class="code-badge">HTTP {{ code }}</span>
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    <div class="standalone__actions">
+      {% if current_user %}
+      <a class="btn btn-primary" href="{{ url_for('dashboard.overview') }}">Back to dashboard</a>
+      {% else %}
+      <a class="btn btn-primary" href="{{ url_for('public.landing') }}">Back to home</a>
+      <a class="btn btn-ghost" href="{{ url_for('auth.login') }}">Sign in</a>
+      {% endif %}
+    </div>
+    <p class="standalone__meta">No error details containing secrets or passwords are shown on this page. Server-side errors are logged without credential values.</p>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,156 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Help & support{% endblock %}
+{% block breadcrumb %}Account{% endblock %}
+{% block page_title %}Help &amp; support{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('help') }} Support</span>
+    <h1>Help &amp; support</h1>
+    <p>What is live, what is pending, and why certain buttons do not exist yet. No support desk is connected in Phase 1.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{{ url_for('settings.security') }}">{{ icon('shield') }} Security centre</a>
+  </div>
+</div>
+
+<div class="help-grid">
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Phase status</h2>
+          <p>Actual implementation state</p>
+        </div>
+        <span class="badge badge--live"><span class="dot"></span> Phase {{ phase }} delivered</span>
+      </div>
+      <div class="card__body--flush">
+        <table class="phase-table">
+          <thead>
+            <tr><th>Phase</th><th>Module</th><th>State</th></tr>
+          </thead>
+          <tbody>
+            {% for item in features %}
+            <tr>
+              <td class="phase-num">{{ item.phase }}</td>
+              <td class="phase-name">{{ item.name }}</td>
+              <td class="phase-state">
+                {% if item.phase == 1 %}<span class="badge badge--live">Delivered</span>
+                {% else %}<span class="badge badge--off">{{ item.state }}</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Frequently asked</h2>
+          <p>Answers that match the current build</p>
+        </div>
+        {{ icon('info') }}
+      </div>
+      <div class="card__body">
+        <div class="faq">
+          <details open>
+            <summary>Why can’t I connect my YouTube channel?</summary>
+            <p>Google OAuth is not configured and the channel manager is a Phase 3 feature. Connecting requires an owner-supplied Google Cloud OAuth client and a tested redirect flow. No credentials are requested in chat, and a Google account never grants access to every channel automatically.</p>
+          </details>
+          <details>
+            <summary>Does NOVA ask for my Gmail password?</summary>
+            <p>Never. Google sign-in uses the official OAuth flow, which will redirect you to Google. NOVA only receives an authorisation code and stores tokens server-side when Phase 2 is enabled.</p>
+          </details>
+          <details>
+            <summary>Why are all dashboard numbers zero?</summary>
+            <p>Because they are read directly from your rows. You have no channels, videos, render jobs or review items yet. NOVA does not seed fake analytics to make the dashboard look busy.</p>
+          </details>
+          <details>
+            <summary>Is there a paid plan or a hidden API bill?</summary>
+            <p>No subscription is required. Phase 1 runs locally with SQLite and makes no external API calls. Later integrations will document free-tier limits honestly and will not silently add a paid dependency.</p>
+          </details>
+          <details>
+            <summary>Can I recover a forgotten password?</summary>
+            <p>Not yet. Email delivery is not configured, so password reset is unavailable. Signed-in users can change a password from Security &amp; privacy, and account recovery will be completed with Google sign-in in Phase 2.</p>
+          </details>
+          <details>
+            <summary>Where is my data stored?</summary>
+            <p>In a local SQLite database inside this project’s <code>data/</code> folder. Other users’ rows are never returned because every user-owned query is scoped by the authenticated user id. You can export or delete your data from Security &amp; privacy.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Integration state</h2>
+          <p>Live configuration</p>
+        </div>
+        {{ icon('database') }}
+      </div>
+      <div class="card__body">
+        <div class="status-list">
+          <div class="status-row"><span>Google sign-in</span><strong>{{ 'Enabled' if google.enabled else 'Not configured' }}</strong></div>
+          <div class="status-row"><span>Google credentials</span><strong>{{ 'Present' if google.configured else 'None' }}</strong></div>
+          <div class="status-row"><span>YouTube channels</span><strong>0 connected</strong></div>
+          <div class="status-row"><span>AI providers</span><strong>Not configured</strong></div>
+          <div class="status-row"><span>Voice engine</span><strong>Not configured</strong></div>
+          <div class="status-row"><span>Email delivery</span><strong>Not configured</strong></div>
+          <div class="status-row"><span>Render worker</span><strong>Not running</strong></div>
+        </div>
+        <div class="safety-note">
+          {{ icon('lock') }}
+          <span>{{ google.reason }}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Support</h2>
+          <p>Phase 1 channels</p>
+        </div>
+        {{ icon('help') }}
+      </div>
+      <div class="card__body">
+        <p class="form-note">No ticketing system, chat widget or support email is connected. Documentation is stored in the project folder for the owner: README, INSTALLATION, SECURITY, TESTING and ROADMAP.</p>
+        <div class="divider"></div>
+        <dl class="kv">
+          <div class="kv__row"><dt>Application version</dt><dd>v{{ app_version }}</dd></div>
+          <div class="kv__row"><dt>Current phase</dt><dd>Phase {{ phase }} · Foundation</dd></div>
+          <div class="kv__row"><dt>Database</dt><dd>Local SQLite</dd></div>
+          <div class="kv__row"><dt>Telemetry</dt><dd>None</dd></div>
+        </dl>
+        <div class="form-actions">
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('dashboard.overview') }}">Back to dashboard</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Free limits</h2>
+          <p>What may cost later</p>
+        </div>
+        {{ icon('sparkle') }}
+      </div>
+      <div class="card__body">
+        <ul class="bullet-list">
+          <li>{{ icon('info') }}<span>Local video rendering uses device CPU, storage and battery. Long-form rendering will be slower than cloud hardware.</span></li>
+          <li>{{ icon('info') }}<span>External APIs may impose quotas or require verification. Those limits will be documented before integration.</span></li>
+          <li>{{ icon('info') }}<span>Hosting this app for other people requires a server and operational cost; that is separate from the free software itself.</span></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

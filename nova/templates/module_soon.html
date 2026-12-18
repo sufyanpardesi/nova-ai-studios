@@ -1,0 +1,97 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}{{ module.title }}{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}{{ module.title }}{% endblock %}
+
+{% block content %}
+<div class="module-hero">
+  <div class="module-hero__icon">{{ icon(module.icon) }}</div>
+  <div>
+    <span class="eyebrow">{{ module.eyebrow }}</span>
+    <h1>{{ module.title }}</h1>
+    <p>{{ module.summary }}</p>
+    <div class="module-meta">
+      <span class="badge badge--gold">Phase {{ module.phase }}</span>
+      <span class="badge badge--off">Not active yet</span>
+      <span class="badge badge--off">No simulated data</span>
+    </div>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('info') }}
+  <div>
+    <strong>Current status</strong>
+    {{ module.status }}
+  </div>
+</div>
+
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>What this module will do</h2>
+        <p>Planned scope for Phase {{ module.phase }}</p>
+      </div>
+      {{ icon('check') }}
+    </div>
+    <div class="card__body">
+      <ul class="bullet-list">
+        {% for bullet in module.bullets %}
+        <li>{{ icon('check') }}<span>{{ bullet }}</span></li>
+        {% endfor %}
+      </ul>
+      <div class="safety-note safety-note--gold">
+        {{ icon('shield') }}
+        <span>{{ module.safety }}</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Configuration state</h2>
+          <p>Read from the running application</p>
+        </div>
+        {{ icon('database') }}
+      </div>
+      <div class="card__body">
+        <div class="status-list">
+          <div class="status-row"><span>Module phase</span><strong>Phase {{ module.phase }}</strong></div>
+          <div class="status-row"><span>Module state</span><strong>Not active</strong></div>
+          <div class="status-row"><span>Google OAuth</span><strong>{{ 'Enabled' if google.enabled else 'Not configured' }}</strong></div>
+          <div class="status-row"><span>YouTube access</span><strong>Not connected</strong></div>
+          <div class="status-row"><span>Upload visibility</span><strong>Private only</strong></div>
+        </div>
+        <div class="safety-note">
+          {{ icon('lock') }}
+          <span>{{ google.reason }}</span>
+        </div>
+      </div>
+      <div class="card__foot">
+        <a class="btn btn-quiet btn-sm" href="{{ url_for('settings.security') }}">Security details {{ icon('arrow', 'icon--sm') }}</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Why it is empty</h2>
+          <p>Honest Phase {{ phase }} scope</p>
+        </div>
+        {{ icon('info') }}
+      </div>
+      <div class="card__body">
+        <p class="form-note">NOVA does not create placeholder videos, fake trend numbers, simulated channel metrics or pre-filled upload history. A module shows real data only after its integration is configured and tested.</p>
+        <div class="form-actions">
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('dashboard.overview') }}">Back to overview</a>
+          <a class="btn btn-quiet btn-sm" href="{{ url_for('settings.help_page') }}">Feature status</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

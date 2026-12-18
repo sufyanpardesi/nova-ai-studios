@@ -1,0 +1,125 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Account settings{% endblock %}
+{% block breadcrumb %}Account{% endblock %}
+{% block page_title %}Account settings{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('settings') }} Profile</span>
+    <h1>Account settings</h1>
+    <p>Your profile is stored per user. Changing these values never affects another account or channel.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{{ url_for('settings.security') }}">{{ icon('shield') }} Security &amp; privacy</a>
+  </div>
+</div>
+
+<div class="settings-grid">
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>Profile details</h2>
+        <p>Used across your private studio workspace</p>
+      </div>
+      {{ icon('user') }}
+    </div>
+    <div class="card__body">
+      <form method="post" action="{{ url_for('settings.account_save') }}" class="form-stack" data-single-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="account-id">
+          <span class="avatar">{{ profile.display_name|initials }}</span>
+          <div>
+            <strong>{{ profile.display_name }}</strong>
+            <span>{{ current_user.email }}</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="display-name">Display name</label>
+          <input id="display-name" name="display_name" type="text" value="{{ profile.display_name }}" maxlength="60" required autocomplete="name">
+          <p class="hint">2–60 characters. This is shown in the dashboard and account menu.</p>
+        </div>
+
+        <div class="field">
+          <label for="bio">Short bio</label>
+          <textarea id="bio" name="bio" maxlength="300" rows="3" placeholder="Optional: what kind of channel are you building?">{{ profile.bio }}</textarea>
+          <p class="hint">Up to 300 characters. Stored only for your account.</p>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="locale">Interface language</label>
+            <select id="locale" name="locale">
+              {% for code, label in locales.items() %}
+              <option value="{{ code }}" {{ 'selected' if profile.locale == code }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <p class="hint">Preference saved now. Urdu and Arabic UI translation is a later phase.</p>
+          </div>
+          <div class="field">
+            <label for="timezone">Timezone</label>
+            <select id="timezone" name="timezone">
+              {% for zone, label in timezones.items() %}
+              <option value="{{ zone }}" {{ 'selected' if profile.timezone == zone }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <p class="hint">Used for future schedules and calendar views.</p>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Save profile {{ icon('check', 'icon--sm') }}</button>
+          <a class="btn btn-quiet" href="{{ url_for('dashboard.overview') }}">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Account identity</h2>
+          <p>Read-only account facts</p>
+        </div>
+        {{ icon('shield') }}
+      </div>
+      <div class="card__body">
+        <dl class="kv">
+          <div class="kv__row"><dt>Email</dt><dd>{{ current_user.email }}</dd></div>
+          <div class="kv__row"><dt>Account ID</dt><dd>{{ current_user.id }}</dd></div>
+          <div class="kv__row"><dt>Email verified</dt><dd><span class="badge badge--off">Not verified</span></dd></div>
+          <div class="kv__row"><dt>Sign-in method</dt><dd>Email + password (interim)</dd></div>
+          <div class="kv__row"><dt>Member since</dt><dd>{{ current_user.created_at|fmt_datetime('%d %b %Y') }}</dd></div>
+        </dl>
+        <div class="divider"></div>
+        <p class="form-note">Email verification and password recovery require an email provider, which is not configured. Google sign-in will add a verified identity in Phase 2.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Google account</h2>
+          <p>Sign-in and channel access</p>
+        </div>
+        {{ icon('user') }}
+      </div>
+      <div class="card__body">
+        <div class="status-list">
+          <div class="status-row"><span>Google sign-in</span><strong class="badge badge--off">Not configured</strong></div>
+          <div class="status-row"><span>OAuth client</span><strong>None stored</strong></div>
+          <div class="status-row"><span>Channel access</span><strong>Not connected</strong></div>
+        </div>
+        <div class="safety-note safety-note--gold">
+          {{ icon('info') }}
+          <span>{{ google.reason }}</span>
+        </div>
+        <p class="form-note">NOVA never asks for your Gmail password. Credentials belong in server-side configuration during Phase 2, never in a chat message or browser storage.</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

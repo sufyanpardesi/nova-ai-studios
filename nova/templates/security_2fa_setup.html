@@ -1,0 +1,96 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Set up two-factor authentication{% endblock %}
+{% block breadcrumb %}Account{% endblock %}
+{% block page_title %}Two-factor setup{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('shield') }} Account protection</span>
+    <h1>Set up two-factor authentication</h1>
+    <p>Add a TOTP code from an authenticator app. The secret below is shown only until you confirm the first code.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost" href="{{ url_for('settings.security') }}">Cancel</a>
+  </div>
+</div>
+
+<div class="settings-grid">
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>1. Add the account</h2>
+        <p>Manual setup works without a QR library</p>
+      </div>
+      {{ icon('key') }}
+    </div>
+    <div class="card__body">
+      <p class="form-note">Open your authenticator app, choose “Add account”, then “Enter a setup key”. Use these values:</p>
+      <dl class="kv">
+        <div class="kv__row"><dt>Account</dt><dd>{{ user.email }}</dd></div>
+        <div class="kv__row"><dt>Issuer</dt><dd>NOVA AI Studios</dd></div>
+        <div class="kv__row"><dt>Type</dt><dd>Time-based (TOTP)</dd></div>
+      </dl>
+      <div class="secret-box">
+        <span class="secret-box__label">Setup secret</span>
+        <code class="secret-box__value">{{ secret }}</code>
+      </div>
+      <details class="details-disclosure mt-16">
+        <summary>Show the otpauth:// URI</summary>
+        <div class="panel">
+          <code class="secret-box__uri">{{ provisioning_uri }}</code>
+          <p class="hint">Paste this into an authenticator that accepts a URI. Treat it like a password until setup is complete.</p>
+        </div>
+      </details>
+      <div class="safety-note safety-note--gold">
+        {{ icon('alert') }}
+        <span>Never share this secret. NOVA stores it for verification but will not display it again after activation.</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>2. Confirm one code</h2>
+          <p>Activation requires a valid code</p>
+        </div>
+        {{ icon('check') }}
+      </div>
+      <div class="card__body">
+        <form method="post" action="{{ url_for('settings.two_factor_enable') }}" class="form-stack" data-single-submit>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field">
+            <label for="enable-code">Six-digit code</label>
+            <input id="enable-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required autofocus placeholder="123456">
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Enable 2FA {{ icon('arrow', 'icon--sm') }}</button>
+          </div>
+        </form>
+        <p class="hint">Recovery codes are generated after activation and shown once. Save them offline.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>What changes</h2>
+          <p>Real enforcement</p>
+        </div>
+        {{ icon('shield') }}
+      </div>
+      <div class="card__body">
+        <ul class="bullet-list">
+          <li>{{ icon('check') }}<span>Every password or Google sign-in will require a second factor.</span></li>
+          <li>{{ icon('check') }}<span>Ten single-use recovery codes are created.</span></li>
+          <li>{{ icon('check') }}<span>Code replay is rejected using the last accepted time step.</span></li>
+          <li>{{ icon('info') }}<span>If you lose both the app and all codes, account recovery requires a verified email reset.</span></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

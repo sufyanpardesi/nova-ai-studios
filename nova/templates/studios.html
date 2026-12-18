@@ -1,0 +1,66 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Content Studios{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}Content Studios{% endblock %}
+{% set studio_icons = {
+  'islamic': 'book', 'cartoon': 'children', 'story': 'studio', 'comedy': 'laugh',
+  'facts': 'bulb', 'motivation': 'flame', 'trending': 'trend', 'custom': 'palette'
+} %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('studio') }} Content studios</span>
+    <h1>Eight studios. One private workspace.</h1>
+    <p>Each studio will carry its own templates, content rules, language defaults and branding. This page lists the real catalog; none is active in Phase 1.</p>
+  </div>
+  <div class="page-head__actions">
+    <span class="badge badge--gold">{{ studios|length }} catalogued</span>
+    <span class="badge badge--off">0 active</span>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('info') }}
+  <div>
+    <strong>Phase 4 has not started.</strong>
+    Studios are not generating scripts, researching sources or producing video. Activation will happen module by module with its own tests and source rules.
+  </div>
+</div>
+
+<div class="studios-grid">
+  {% for studio in studios %}
+  <article class="studio-tile">
+    <div class="studio-tile__top">
+      <span class="studio-tile__icon">{{ icon(studio_icons.get(studio.slug, 'studio')) }}</span>
+      <span class="badge badge--soon">Phase {{ studio.phase }}</span>
+    </div>
+    <h2>{{ studio.name }}</h2>
+    <p>{{ studio.tagline }}</p>
+    <div class="studio-tile__foot">
+      <span>Independent rules &amp; branding</span>
+      <span class="badge badge--off">Not active</span>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+
+<section class="card mt-16">
+  <div class="card__head">
+    <div>
+      <h2>Studio safety rules</h2>
+      <p>Written into the product requirements</p>
+    </div>
+    {{ icon('shield') }}
+  </div>
+  <div class="card__body">
+    <ul class="bullet-list">
+      <li>{{ icon('shield') }}<span><strong>Source-first content.</strong> Quran and Hadith text will never be generated or invented. Unverified religious content will be blocked.</span></li>
+      <li>{{ icon('shield') }}<span><strong>Original work.</strong> Trend research informs original concepts; other creators' scripts and videos will not be copied.</span></li>
+      <li>{{ icon('shield') }}<span><strong>Licensed assets.</strong> Images, video and voice will require clear permission and attribution where required.</span></li>
+      <li>{{ icon('shield') }}<span><strong>No exaggerated claims.</strong> Advanced animation and unlimited AI generation will only be advertised when a tested tool can actually deliver it.</span></li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

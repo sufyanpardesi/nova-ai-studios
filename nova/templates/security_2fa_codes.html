@@ -1,0 +1,47 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Recovery codes{% endblock %}
+{% block breadcrumb %}Account{% endblock %}
+{% block page_title %}Recovery codes{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('key') }} Save these now</span>
+    <h1>Recovery codes</h1>
+    <p>{{ reason }} Each code signs you in once, then stops working.</p>
+  </div>
+  <div class="page-head__actions">
+    <span class="badge badge--gold">{{ codes|length }} codes</span>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('alert') }}
+  <div>
+    <strong>This is the only time the codes are shown.</strong>
+    Store them offline, not in a public note. Refresh or leave this page and they cannot be recovered — only regenerated with your password and a current authenticator code.
+  </div>
+</div>
+
+<section class="card">
+  <div class="card__head">
+    <div>
+      <h2>Single-use recovery codes</h2>
+      <p>Each line works exactly once</p>
+    </div>
+    {{ icon('shield') }}
+  </div>
+  <div class="card__body">
+    <div class="recovery-grid" data-recovery-codes>
+      {% for code in codes %}
+      <code class="recovery-code">{{ code }}</code>
+      {% endfor %}
+    </div>
+    <div class="form-actions">
+      <a class="btn btn-primary" href="{{ url_for('settings.security') }}">I saved the codes {{ icon('check', 'icon--sm') }}</a>
+    </div>
+    <p class="form-note">Codes are stored only as salted SHA-256 hashes. A used code is marked and cannot be replayed. NOVA never emails these codes.</p>
+  </div>
+</section>
+{% endblock %}
