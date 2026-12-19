@@ -15,8 +15,10 @@ DEFAULT_DATA_DIR = BASE_DIR / "data"
 
 APP_NAME = "NOVA AI Studios"
 APP_TAGLINE = "One Platform. Multiple Studios. Unlimited Creativity."
-APP_VERSION = "0.2.0"
-PHASE = 2
+# One consistent versioning policy: APP_VERSION is the single source of truth
+# for the package version, health check, CLI banner and User-Agent strings.
+APP_VERSION = "0.6.0"  # pre-production: live OAuth/SMTP/Worker/external AI unverified; phases 6-9 local workflows implemented
+PHASE = 9
 
 
 def _env_bool(name: str, default: bool = False) -> bool:
@@ -87,7 +89,16 @@ def build_config(overrides: dict | None = None) -> dict:
         "EMAIL_VERIFY_TTL_SECONDS": 24 * 60 * 60,
         "PASSWORD_RESET_TTL_SECONDS": 30 * 60,
         "OAUTH_STATE_TTL_SECONDS": 10 * 60,
-        "MAX_CONTENT_LENGTH": 64 * 1024,
+        "MAX_CONTENT_LENGTH": 10 * 1024 * 1024,  # forms/uploads capped; per-file checks also enforced
+        # Phase 8 asset uploads: local, private-by-default storage.
+        "MAX_UPLOAD_BYTES": int(os.environ.get("NOVA_MAX_UPLOAD_BYTES", "8") or 8) * 1024 * 1024,
+        "UPLOAD_DIR_NAME": "uploads",
+        "ALLOWED_UPLOAD_MIME": (
+            "image/png", "image/jpeg", "image/gif", "image/webp",
+            "audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav",
+            "video/mp4", "video/webm", "video/quicktime",
+            "application/pdf", "text/plain",
+        ),
         "RATE_LIMIT_BACKEND": "database",
         "RATE_LIMITS": {
             "login": {"limit": 10, "window": 15 * 60},
@@ -98,6 +109,10 @@ def build_config(overrides: dict | None = None) -> dict:
             "reset": {"limit": 5, "window": 60 * 60},
             "oauth": {"limit": 20, "window": 15 * 60},
             "totp": {"limit": 8, "window": 15 * 60},
+            "project": {"limit": 40, "window": 15 * 60},
+            "research": {"limit": 40, "window": 15 * 60},
+            "asset": {"limit": 30, "window": 15 * 60},
+            "assistant": {"limit": 30, "window": 15 * 60},
             "default": {"limit": 60, "window": 60},
         },
         # External integrations: intentionally empty by default. Presence of a
@@ -137,6 +152,7 @@ def build_config(overrides: dict | None = None) -> dict:
         "YOUTUBE_REVOKE_ENDPOINT": "https://oauth2.googleapis.com/revoke",
         "YOUTUBE_API_BASE": "https://www.googleapis.com/youtube/v3",
         "YOUTUBE_CONNECT_STATE_TTL_SECONDS": 10 * 60,
+        "YOUTUBE_SELECTION_TTL_SECONDS": 10 * 60,
         # Dedicated token encryption key (32-byte urlsafe base64 or hex). Required
         # for secure YouTube token persistence. Missing/invalid => persistence disabled.
         "TOKEN_ENCRYPTION_KEY": (os.environ.get("NOVA_TOKEN_ENCRYPTION_KEY") or "").strip(),

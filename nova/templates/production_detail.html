@@ -1,0 +1,80 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}{{ project.title }} · Production{% endblock %}
+{% block breadcrumb %}Studio / Production{% endblock %}
+{% block page_title %}{{ project.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('generator') }} Production project</span>
+    <h1>{{ project.title }}</h1>
+    <p>Script, scenes, narration/subtitles, and local render. Project is private to your account.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.generator') }}">{{ icon('arrow', 'icon--sm') }} All projects</a>
+    <span class="badge">{{ project.status }}</span>
+  </div>
+</div>
+<div class="notice">{{ icon('info') }}<div><strong>FFmpeg:</strong> {{ 'Available' if ffmpeg_available else 'Not available (render will fail honestly)' }}. <span class="muted">{{ ffmpeg }}</span></div></div>
+
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head"><div><h2>Project & script</h2><p>Save plan before rendering</p></div>{{ icon('check') }}</div>
+    <div class="card__body">
+      <form method="post" action="{{ url_for('modules.generator_save', project_id=project.id) }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field"><span class="field__label">Title</span><input class="input" name="title" value="{{ project.title }}" required maxlength="120"></label>
+        <div class="form-row">
+          <label class="field"><span class="field__label">Format</span><select class="input" name="format">{% for k,v in formats.items() %}<option value="{{ k }}" {% if project.format==k %}selected{% endif %}>{{ v[0] }}</option>{% endfor %}</select></label>
+          <label class="field"><span class="field__label">Status</span><select class="input" name="status">{% for s in ['draft','in_production','awaiting_review','approved','rejected','rendered','uploaded','failed'] %}<option value="{{ s }}" {% if project.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+        </div>
+        <label class="field"><span class="field__label">Description</span><textarea class="input" name="description" rows="2">{{ project.description }}</textarea></label>
+        <label class="field"><span class="field__label">Script / narration text</span><textarea class="input" name="script_body" rows="6" placeholder="Write script here...">{{ script.body if script else '' }}</textarea></label>
+        <label class="field"><span class="field__label">Scenes (JSON or plain text plan)</span><textarea class="input" name="scenes" rows="5" placeholder='[{"title":"Intro","duration":3,"notes":"..."}]'>{{ script.scenes if script else '' }}</textarea></label>
+        <label class="field"><span class="field__label">Narration / voiceover notes</span><textarea class="input" name="narration" rows="3" placeholder="Voice style, language, notes...">{{ script.narration if script else '' }}</textarea></label>
+        <label class="field"><span class="field__label">Subtitles / captions (SRT/plain text)</span><textarea class="input" name="subtitles" rows="5" placeholder="1&#10;00:00:00,000 --> 00:00:02,000&#10;...">{{ script.subtitle_text if script else '' }}</textarea></label>
+        <input type="hidden" name="language" value="{{ project.language or 'en' }}">
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save project</button></div>
+      </form>
+    </div>
+  </section>
+
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head"><div><h2>Render (local FFmpeg)</h2><p>Creates a real local MP4 output</p></div>{{ icon('play') }}</div>
+      <div class="card__body">
+        <form method="post" action="{{ url_for('modules.generator_render', project_id=project.id) }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label class="field"><span class="field__label">Duration (seconds, 2-120)</span><input class="input" name="duration" type="number" min="2" max="120" value="5"></label>
+          <label class="field"><span class="field__label">Background color (name or #RRGGBB)</span><input class="input" name="bg_color" value="black" maxlength="20"></label>
+          <p class="muted">Render generates a local MP4 (solid background + silent audio) using FFmpeg. Script/subtitles are saved in project; advanced visual composition is not claimed. Output is saved to Library when successful.</p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit" {% if not ffmpeg_available %}disabled{% endif %}>Render now</button></div>
+          {% if not ffmpeg_available %}<p class="muted">FFmpeg not available — install FFmpeg to enable local rendering.</p>{% endif %}
+        </form>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head"><div><h2>Render jobs</h2><p>Recent jobs</p></div>{{ icon('history') }}</div>
+      <div class="card__body">
+        {% if jobs %}
+        <div class="table-wrap"><table class="table"><thead><tr><th>Status</th><th>Progress</th><th>Created</th><th>Output/Error</th></tr></thead><tbody>
+        {% for j in jobs %}
+          <tr>
+            <td>{{ j.status }}</td>
+            <td>{{ j.progress }}%</td>
+            <td>{{ j.created_at|fmt_datetime }}</td>
+            <td>{% if j.status=='succeeded' %}<span class="muted">{{ j.output_path }}</span>{% elif j.error_message %}<span class="muted">{{ j.error_message[:120] }}</span>{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody></table></div>
+        {% else %}<p class="muted">No render jobs yet.</p>{% endif %}
+        <form method="post" action="{{ url_for('modules.generator_delete', project_id=project.id) }}" onsubmit="return confirm('Delete this project?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-quiet btn-sm" type="submit">Delete project</button>
+        </form>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -34,7 +34,7 @@
         <h2>Connect a YouTube channel</h2>
         <p>Official Google authorization. You can connect multiple channels.</p>
       </div>
-      {{ icon('youtube') }}
+{{ icon('youtube') }}
     </div>
     <div class="card__body">
       <ul class="bullet-list">
@@ -53,10 +53,14 @@
         <button class="btn btn-primary" type="submit">{{ icon('youtube') }} Connect YouTube Channel</button>
       </form>
       {% else %}
-      <div class="safety-note" class="mt-16">
-        {{ icon('lock') }}
-        <span>Connect is disabled until the owner configures Google OAuth credentials, redirect URI, and a token encryption key. See the setup note below.</span>
+      <div class="safety-note safety-note--gold mt-16">
+        {{ icon('info') }}
+        <span>{{ youtube_status.reason }}</span>
       </div>
+      <form method="post" action="{{ url_for('modules.youtube_connect') }}" class="form-actions mt-16">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-outline" type="submit">{{ icon('youtube') }} Connect YouTube Channel</button>
+      </form>
       {% endif %}
     </div>
   </section>

@@ -11,21 +11,23 @@ NAV_SECTIONS = [
         "label": "Studio",
         "items": [
             {"slug": "overview", "label": "Overview", "icon": "grid", "endpoint": "dashboard.overview"},
-            {"slug": "channels", "label": "My Channels", "icon": "youtube", "endpoint": "modules.channels", "phase": 3},
-            {"slug": "studios", "label": "Content Studios", "icon": "studio", "endpoint": "modules.studios", "phase": 4},
-            {"slug": "trends", "label": "Trend Research", "icon": "trend", "endpoint": "modules.trends", "phase": 7},
-            {"slug": "calendar", "label": "Content Calendar", "icon": "calendar", "endpoint": "modules.calendar", "phase": 8},
-            {"slug": "generator", "label": "Video Generator", "icon": "generator", "endpoint": "modules.generator", "phase": 6},
+            {"slug": "channels", "label": "My Channels", "icon": "youtube", "endpoint": "modules.channels", "phase": 3, "live": True},
+            {"slug": "studios", "label": "Content Studios", "icon": "studio", "endpoint": "modules.studios", "phase": 4, "live": True},
+            {"slug": "intelligence", "label": "Channel Intelligence", "icon": "chart", "endpoint": "modules.intelligence", "phase": 5, "live": True},
+            {"slug": "generator", "label": "Video Production", "icon": "generator", "endpoint": "modules.generator", "phase": 6, "live": True},
+            {"slug": "trends", "label": "Trend Research", "icon": "trend", "endpoint": "modules.trends", "phase": 7, "live": True},
+            {"slug": "calendar", "label": "Content Calendar", "icon": "calendar", "endpoint": "modules.calendar", "phase": 8, "live": True},
         ],
     },
     {
         "label": "Library",
         "items": [
-            {"slug": "library", "label": "Video Library", "icon": "library", "endpoint": "modules.library", "phase": 8},
-            {"slug": "review", "label": "Review & Approval", "icon": "check", "endpoint": "modules.review", "phase": 8},
-            {"slug": "uploads", "label": "Upload Manager", "icon": "upload", "endpoint": "modules.uploads", "phase": 8},
-            {"slug": "history", "label": "Upload History", "icon": "history", "endpoint": "modules.history", "phase": 8},
-            {"slug": "analytics", "label": "Analytics", "icon": "chart", "endpoint": "modules.analytics", "phase": 8},
+            {"slug": "library", "label": "Video Library", "icon": "library", "endpoint": "modules.library", "phase": 8, "live": True},
+            {"slug": "review", "label": "Review & Approval", "icon": "check", "endpoint": "modules.review", "phase": 8, "live": True},
+            {"slug": "uploads", "label": "Upload Manager", "icon": "upload", "endpoint": "modules.uploads", "phase": 8, "live": True},
+            {"slug": "history", "label": "Upload History", "icon": "history", "endpoint": "modules.history", "phase": 8, "live": True},
+            {"slug": "analytics", "label": "Analytics", "icon": "chart", "endpoint": "modules.analytics", "phase": 8, "live": True},
+            {"slug": "assistant", "label": "Studio Assistant", "icon": "help", "endpoint": "modules.assistant", "phase": 9, "live": True},
         ],
     },
     {
@@ -39,6 +41,36 @@ NAV_SECTIONS = [
 ]
 
 MODULES = {
+    "intelligence": {
+        "title": "Channel Intelligence",
+        "eyebrow": "Real-data insights",
+        "icon": "chart",
+        "phase": 5,
+        "summary": "Understand the channels you actually connected using only metadata and public statistics returned by the authorised API.",
+        "status": "Connect a YouTube channel to see real metadata. Unavailable metrics are labelled, never invented.",
+        "bullets": [
+            "Connected channel overview with real metadata",
+            "Historical snapshots with capture timestamps",
+            "Clear distinction between available and unavailable metrics",
+            "Quota-aware API use with honest errors",
+        ],
+        "safety": "NOVA never displays fabricated views, subscribers or revenue and never accesses private analytics.",
+    },
+    "assistant": {
+        "title": "Studio Assistant",
+        "eyebrow": "Workspace helper",
+        "icon": "help",
+        "phase": 9,
+        "summary": "A workspace assistant that only reads your own saved projects, scripts and research records.",
+        "status": "Works entirely from your local NOVA records. No external AI provider is required.",
+        "bullets": [
+            "Summaries of saved projects, scripts and research",
+            "Practical organisation suggestions from real records",
+            "Clearly identifies missing information",
+            "No access to other accounts, secrets or tokens",
+        ],
+        "safety": "The assistant cannot invent channels or statistics and never exposes credentials.",
+    },
     "channels": {
         "title": "My Channels",
         "eyebrow": "Channel manager",
@@ -60,7 +92,7 @@ MODULES = {
         "icon": "trend",
         "phase": 7,
         "summary": "Discover topics from legitimate sources, record the retrieval date and evidence, and turn findings into original concepts for your channel.",
-        "status": "No research provider is configured. No trend data is shown or invented.",
+        "status": "Local source-recorded research workspace. No trend is invented without a saved source.",
         "bullets": [
             "Separate Shorts and long-form trend views",
             "Source URL and retrieval timestamp on every record",
@@ -75,7 +107,7 @@ MODULES = {
         "icon": "calendar",
         "phase": 8,
         "summary": "Plan channel-specific production slots and keep your Shorts and long-form cadence visible in one schedule.",
-        "status": "No schedule exists yet. The calendar becomes functional with the video library.",
+        "status": "Plan production slots for your own projects and channels. Publishing is never automatic.",
         "bullets": [
             "Per-channel and per-studio planning",
             "Private uploads only, with explicit scheduling",
@@ -90,7 +122,7 @@ MODULES = {
         "icon": "generator",
         "phase": 6,
         "summary": "The production pipeline will take a reviewed script through voice, visuals, subtitles, rendering and validation.",
-        "status": "No AI provider, voice engine or render worker is configured in Phase 1.",
+        "status": "Local script, scene, storyboard and render-job tracking. No paid AI provider is required.",
         "bullets": [
             "Script review before any generation",
             "Vertical 9:16 Shorts and horizontal 16:9 long-form",
@@ -105,7 +137,7 @@ MODULES = {
         "icon": "library",
         "phase": 8,
         "summary": "Every draft, render and finished video will live in a per-user library with clear status and channel ownership.",
-        "status": "Your library is empty because production modules are not active yet.",
+        "status": "Private-by-default asset library and project files, scoped to your account.",
         "bullets": [
             "Drafts, renders, approvals and failures in one place",
             "Channel-specific organisation",
@@ -120,7 +152,7 @@ MODULES = {
         "icon": "check",
         "phase": 8,
         "summary": "Nothing leaves your account without a human review step. Approvals and rejections will be recorded with a timestamp.",
-        "status": "There is nothing to review yet.",
+        "status": "Approve or reject your own projects with a recorded note before any upload step.",
         "bullets": [
             "Preview before approval",
             "Approve or reject with a note",
@@ -135,7 +167,7 @@ MODULES = {
         "icon": "upload",
         "phase": 8,
         "summary": "Queue approved videos for private YouTube upload, follow progress and retry failures with readable error details.",
-        "status": "No YouTube channel is connected and no upload can be queued.",
+        "status": "Manual, private-by-default upload queue. No automatic publishing to YouTube.",
         "bullets": [
             "Private visibility enforced at the database level",
             "Progress, retry and error handling",
@@ -150,7 +182,7 @@ MODULES = {
         "icon": "history",
         "phase": 8,
         "summary": "A permanent, per-user record of what was uploaded, to which channel, and when.",
-        "status": "No uploads have been made.",
+        "status": "A per-user record of upload attempts, statuses and readable errors.",
         "bullets": [
             "Channel and video identifiers",
             "Timestamps and status",
@@ -165,7 +197,7 @@ MODULES = {
         "icon": "chart",
         "phase": 8,
         "summary": "Real channel metrics will appear here only after an authorised channel connection and a documented data source.",
-        "status": "No analytics provider is connected. No numbers are invented.",
+        "status": "Shows real metadata only for authorised channels; unavailable metrics stay blank.",
         "bullets": [
             "Only authorised channel data",
             "Clear data source and refresh time",

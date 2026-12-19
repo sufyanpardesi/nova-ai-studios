@@ -1,0 +1,74 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Trend Research{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}Trend Research{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('trend') }} Source-recorded research</span>
+    <h1>Trend Research</h1>
+    <p>Save research topics with source, timestamp, and notes. No fake trend metrics.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.trends_export_csv') }}">Export CSV</a>
+    <span class="badge">{{ rows|length }} record{{ '' if rows|length==1 else 's' }}</span>
+  </div>
+</div>
+<div class="notice">{{ icon('info') }}<div><strong>Honest research.</strong> Record where info came from and when. Manually entered info must be labeled honestly. NOVA does not invent popularity numbers or trends.</div></div>
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head"><div><h2>Save research record</h2><p>Topic + source + notes</p></div>{{ icon('plus') }}</div>
+    <div class="card__body">
+      <form method="post" action="{{ url_for('modules.trends_save') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field"><span class="field__label">Topic / keyword</span><input class="input" name="topic" required maxlength="200" placeholder="e.g. Ramadan reminders"></label>
+        <div class="form-row">
+          <label class="field"><span class="field__label">Category</span><input class="input" name="category" maxlength="60" placeholder="e.g. education"></label>
+          <label class="field"><span class="field__label">Language</span><input class="input" name="language" value="en" maxlength="20"></label>
+        </div>
+        <label class="field"><span class="field__label">Source name (required)</span><input class="input" name="source_name" required maxlength="120" placeholder="e.g. YouTube search / manual note / website"></label>
+        <label class="field"><span class="field__label">Source URL (optional)</span><input class="input" name="source_url" maxlength="500" placeholder="https://..."></label>
+        <label class="field"><span class="field__label">Summary</span><textarea class="input" name="summary" rows="3"></textarea></label>
+        <label class="field"><span class="field__label">Why relevant / content opportunity</span><textarea class="input" name="relevance" rows="2"></textarea></label>
+        <label class="field"><span class="field__label">Notes</span><textarea class="input" name="notes" rows="3"></textarea></label>
+        <label class="field"><input type="checkbox" name="source_verified" value="yes"> <span>Source verified by me</span></label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save research</button></div>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><div><h2>Saved research</h2><p>Filter your records</p></div>{{ icon('trend') }}</div>
+    <div class="card__body">
+      <form method="get" action="{{ url_for('modules.trends') }}" class="form-row">
+        <label class="field"><span class="field__label">Search</span><input class="input" name="q" value="{{ q }}" placeholder="topic/source/notes"></label>
+        <label class="field"><span class="field__label">Category</span>
+          <select class="input" name="category"><option value="">All</option>{% for c in categories %}<option value="{{ c }}" {% if category==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        </label>
+        <button class="btn btn-ghost" type="submit">Filter</button>
+      </form>
+      {% if rows %}
+      <div class="table-wrap"><table class="table"><thead><tr><th>Topic</th><th>Source</th><th>Retrieved</th><th>Notes</th><th></th></tr></thead><tbody>
+        {% for r in rows %}
+        <tr>
+          <td><strong>{{ r.topic }}</strong><div class="muted">{{ r.category or 'uncategorized' }} {% if r.source_verified %}· verified{% endif %}</div></td>
+          <td>{{ r.source_name }}{% if r.source_url %}<div class="muted">{{ r.source_url }}</div>{% endif %}</td>
+          <td>{{ r.retrieved_at|fmt_datetime }}</td>
+          <td>{{ r.summary[:120] }}{% if r.notes %}<div class="muted">{{ r.notes[:100] }}</div>{% endif %}</td>
+          <td>
+            <form method="post" action="{{ url_for('modules.trends_delete', record_id=r.id) }}" onsubmit="return confirm('Delete this record?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-quiet btn-sm" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody></table></div>
+      {% else %}
+      <div class="empty-state"><div class="empty-state__icon">{{ icon('trend') }}</div><h3>No research records</h3><p>Save your first topic with a real source and timestamp.</p></div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

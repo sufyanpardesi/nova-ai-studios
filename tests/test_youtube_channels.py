@@ -73,19 +73,49 @@ class YouTubeBase(NovaTestCase):
         client = client or self.client
         return client.get(f"/app/channels/youtube/callback?state={state}&code={code}")
 
-    def connect_channel(self, client=None):
+    def connect_channel(self, client=None, select_ids=None, submit_select=True):
+        """Run OAuth callback and (by default) confirm channel selection.
+
+        The flow is: connect -> callback -> pending selection -> confirm.
+        `select_ids=None` means select all candidates shown.
+        `submit_select=False` stops after callback (pending selection created).
+        """
         client = client or self.client
         resp = self.start_connect(client=client)
         self.assertEqual(resp.status_code, 302)
         location = resp.headers["Location"]
         self.assertIn("state=", location)
         state = location.split("state=")[1].split("&")[0]
-        # URL-decode state
         from urllib.parse import unquote
         state = unquote(state)
         cb = self.callback(state, client=client)
         self.assertEqual(cb.status_code, 302)
-        return cb
+        self.assertIn("/app/channels/select?selection_id=", cb.headers["Location"])
+        if not submit_select:
+            return cb
+        selection_id = cb.headers["Location"].split("selection_id=")[1].split("&")[0]
+        selection_id = unquote(selection_id)
+        return self.confirm_selection(selection_id, select_ids=select_ids, client=client)
+
+    def confirm_selection(self, selection_id, select_ids=None, client=None):
+        client = client or self.client
+        page = client.get(f"/app/channels/select?selection_id={selection_id}")
+        self.assertEqual(page.status_code, 200)
+        if select_ids is None:
+            # select all candidates rendered
+            import re
+            select_ids = re.findall(r'name="channel_ids" value="([^"]+)"', page.get_data(as_text=True))
+        token = self.csrf(f"/app/channels/select?selection_id={selection_id}", client=client)
+        from werkzeug.datastructures import MultiDict
+        payload = MultiDict([("csrf_token", token), ("selection_id", selection_id)])
+        for cid in select_ids:
+            payload.add("channel_ids", cid)
+        return client.post("/app/channels/select/confirm", data=payload)
+
+    def cancel_selection(self, selection_id, client=None):
+        client = client or self.client
+        token = self.csrf(f"/app/channels/select?selection_id={selection_id}", client=client)
+        return client.post("/app/channels/select/cancel", data={"csrf_token": token, "selection_id": selection_id})
 
     def channel_row(self, user_email="creator@example.com", external_id="UC123MAIN"):
         uid = self.user_id(user_email)
@@ -196,12 +226,15 @@ class YouTubeOAuthFlowTests(YouTubeBase):
         state = unquote(resp.headers["Location"].split("state=")[1].split("&")[0])
         first = self.callback(state)
         self.assertEqual(first.status_code, 302)
-        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")["c"], 1)
+        self.assertIn("selection_id=", first.headers["Location"])
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM youtube_pending_selections")["c"], 1)
         # replay
         second = self.callback(state)
         self.assertEqual(second.status_code, 302)
-        # no duplicate channel row
-        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")["c"], 1)
+        self.assertNotIn("selection_id=", second.headers["Location"])
+        # no duplicate pending selection / no channels saved
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM youtube_pending_selections")["c"], 1)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")["c"], 0)
 
     def test_expired_state_rejected(self):
         self.register()
@@ -243,7 +276,13 @@ class YouTubeOAuthFlowTests(YouTubeBase):
     def test_no_channel_account_shows_honest_message(self):
         self.register()
         self.channels_payload = {"items": []}
-        self.connect_channel()
+        resp = self.start_connect()
+        from urllib.parse import unquote
+        state = unquote(resp.headers["Location"].split("state=")[1].split("&")[0])
+        cb = self.callback(state)
+        self.assertEqual(cb.status_code, 302)
+        self.assertIn("/app/channels", cb.headers["Location"])
+        self.assertNotIn("selection_id=", cb.headers["Location"])
         self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")["c"], 0)
         # token connection should be cleaned up
         self.assertEqual(self.row("SELECT COUNT(*) AS c FROM oauth_connections WHERE provider='youtube'")["c"], 0)
@@ -455,3 +494,221 @@ class YouTubeSecurityTests(YouTubeBase):
         resp = self.app.test_client().get('/app/channels')
         self.assertEqual(resp.status_code, 302)
         self.assertIn('/auth/login', resp.headers['Location'])
+
+
+class YouTubeSelectionFlowTests(YouTubeBase):
+    def test_callback_redirects_to_selection_and_does_not_save_channels(self):
+        self.register()
+        cb = self.connect_channel(submit_select=False)
+        self.assertIn('/app/channels/select?selection_id=', cb.headers['Location'])
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")['c'], 0)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM youtube_pending_selections WHERE used_at IS NULL")['c'], 1)
+        # connection exists but no channels saved yet
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM oauth_connections WHERE provider='youtube'")['c'], 1)
+
+    def test_selection_page_lists_candidates_and_hides_tokens(self):
+        self.register()
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        page = self.client.get(f'/app/channels/select?selection_id={selection_id}')
+        body = page.get_data(as_text=True)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('My Main Channel', body)
+        self.assertIn('UC123MAIN', body)
+        self.assertNotIn('access-token-1', body)
+        self.assertNotIn('refresh-token-1', body)
+        self.assertIn('name="channel_ids"', body)
+
+    def test_confirm_saves_only_selected_channels(self):
+        self.register()
+        self.channels_payload = {
+            "items": [
+                {"id": "UC1", "snippet": {"title": "Channel One", "description": "d1", "thumbnails": {}}},
+                {"id": "UC2", "snippet": {"title": "Channel Two", "description": "d2", "thumbnails": {}}},
+            ]
+        }
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        resp = self.confirm_selection(selection_id, select_ids=["UC2"])
+        self.assertEqual(resp.status_code, 302)
+        rows = self.rows("SELECT external_id, title FROM channels WHERE user_id=? ORDER BY external_id", (self.user_id(),))
+        self.assertEqual([r['external_id'] for r in rows], ['UC2'])
+        self.assertEqual(rows[0]['title'], 'Channel Two')
+        # selection consumed/cleaned up
+        sel = self.row("SELECT * FROM youtube_pending_selections WHERE id=?", (selection_id,))
+        self.assertIsNone(sel)
+
+    def test_empty_selection_discards_connection_and_tokens(self):
+        self.register()
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        resp = self.confirm_selection(selection_id, select_ids=[])
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")['c'], 0)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM oauth_connections WHERE provider='youtube'")['c'], 0)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM youtube_pending_selections WHERE used_at IS NULL")['c'], 0)
+        revoke_calls = [u for u,_ in self.post_calls if u.endswith('/revoke')]
+        self.assertTrue(len(revoke_calls) >= 1)
+        page = self.client.get('/app/channels')
+        self.assertIn('No channels were saved', page.get_data(as_text=True))
+
+    def test_cancel_discards_connection_and_tokens(self):
+        self.register()
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        resp = self.cancel_selection(selection_id)
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")['c'], 0)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM oauth_connections WHERE provider='youtube'")['c'], 0)
+        revoke_calls = [u for u,_ in self.post_calls if u.endswith('/revoke')]
+        self.assertTrue(len(revoke_calls) >= 1)
+
+    def test_confirm_requires_csrf(self):
+        self.register()
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        resp = self.client.post('/app/channels/select/confirm', data={'selection_id': selection_id, 'channel_ids': 'UC123MAIN'})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")['c'], 0)
+
+    def test_cancel_requires_csrf(self):
+        self.register()
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        resp = self.client.post('/app/channels/select/cancel', data={'selection_id': selection_id})
+        self.assertEqual(resp.status_code, 403)
+        # selection still pending
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM youtube_pending_selections WHERE used_at IS NULL")['c'], 1)
+
+    def test_invalid_selection_rejected(self):
+        self.register()
+        token = self.csrf('/app/channels')
+        resp = self.client.post('/app/channels/select/confirm', data={'csrf_token': token, 'selection_id': 'nope', 'channel_ids': 'UC123MAIN'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")['c'], 0)
+
+    def test_selection_cannot_be_replayed(self):
+        self.register()
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        first = self.confirm_selection(selection_id, select_ids=['UC123MAIN'])
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")['c'], 1)
+        # replay
+        token = self.csrf('/app/channels')
+        from werkzeug.datastructures import MultiDict
+        replay = self.client.post('/app/channels/select/confirm', data=MultiDict([('csrf_token', token), ('selection_id', selection_id), ('channel_ids', 'UC123MAIN')]))
+        self.assertEqual(replay.status_code, 302)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")['c'], 1)
+
+    def test_expired_selection_rejected(self):
+        self.register()
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        con = self.db()
+        try:
+            con.execute("UPDATE youtube_pending_selections SET expires_at=?", ("2000-01-01T00:00:00+00:00",))
+            con.commit()
+        finally:
+            con.close()
+        token = self.csrf('/app/channels')
+        from werkzeug.datastructures import MultiDict
+        resp = self.client.post('/app/channels/select/confirm', data=MultiDict([('csrf_token', token), ('selection_id', selection_id), ('channel_ids', 'UC123MAIN')]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")['c'], 0)
+
+    def test_cross_user_cannot_confirm_selection(self):
+        self.register(email='a@example.com', display_name='User A')
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        other = self.app.test_client()
+        self.register(email='b@example.com', display_name='User B', client=other)
+        token = self.csrf('/app/channels', client=other)
+        from werkzeug.datastructures import MultiDict
+        resp = other.post('/app/channels/select/confirm', data=MultiDict([('csrf_token', token), ('selection_id', selection_id), ('channel_ids', 'UC123MAIN')]))
+        self.assertEqual(resp.status_code, 302)
+        # no channel saved for either due to cross-user attempt; original still pending
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels WHERE user_id=?", (self.user_id('b@example.com'),))['c'], 0)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels WHERE user_id=?", (self.user_id('a@example.com'),))['c'], 0)
+        pending = self.row("SELECT used_at FROM youtube_pending_selections WHERE id=?", (selection_id,))
+        self.assertIsNone(pending['used_at'])
+
+    def test_cross_user_cannot_view_selection_page(self):
+        self.register(email='a@example.com', display_name='User A')
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        other = self.app.test_client()
+        self.register(email='b@example.com', display_name='User B', client=other)
+        resp = other.get(f'/app/channels/select?selection_id={selection_id}')
+        self.assertEqual(resp.status_code, 302)
+        # redirected away (invalid/expired for that user)
+        self.assertIn('/app/channels', resp.headers['Location'])
+
+    def test_tampered_channel_id_not_saved(self):
+        self.register()
+        cb = self.connect_channel(submit_select=False)
+        from urllib.parse import unquote
+        selection_id = unquote(cb.headers['Location'].split('selection_id=')[1].split('&')[0])
+        resp = self.confirm_selection(selection_id, select_ids=['UC_NOT_IN_CANDIDATES'])
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")['c'], 0)
+        # connection cleaned up (treated as empty selection)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM oauth_connections WHERE provider='youtube'")['c'], 0)
+
+
+class YouTubeUnconfiguredUITests(NovaTestCase):
+    """Connect button must remain visible even when OAuth is not configured."""
+
+    extra_config = {
+        "YOUTUBE_CLIENT_ID": "",
+        "YOUTUBE_CLIENT_SECRET": "",
+        "YOUTUBE_REDIRECT_URI": "",
+        "YOUTUBE_OAUTH_ENABLED": False,
+        "TOKEN_ENCRYPTION_KEY": "",
+    }
+
+    def test_status_reports_unconfigured_honestly(self):
+        st = youtube.status(self.app.config)
+        self.assertFalse(st.configured)
+        self.assertFalse(st.enabled)
+        self.assertFalse(st.key_ready)
+        self.assertIn("not configured", st.reason.lower())
+
+    def test_connect_button_visible_when_unconfigured(self):
+        self.register()
+        page = self.client.get("/app/channels")
+        self.assertEqual(page.status_code, 200)
+        html = page.get_data(as_text=True)
+        # The Connect button (form posting to the connect route) must be present.
+        self.assertIn("/app/channels/youtube/connect", html)
+        self.assertIn("Connect YouTube Channel", html)
+
+    def test_connect_click_shows_configuration_explanation(self):
+        self.register()
+        token = self.csrf("/app/channels")
+        resp = self.client.post("/app/channels/youtube/connect", data={"csrf_token": token})
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/app/channels", resp.headers["Location"])
+        page = self.client.get("/app/channels")
+        html = page.get_data(as_text=True)
+        self.assertIn("not configured", html.lower())
+        # No OAuth state should be created when unconfigured.
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM youtube_connect_states")["c"], 0)
+
+    def test_no_fake_connected_channel_shown(self):
+        self.register()
+        page = self.client.get("/app/channels")
+        html = page.get_data(as_text=True)
+        self.assertIn("No YouTube channel connected", html)
+        self.assertEqual(self.row("SELECT COUNT(*) AS c FROM channels")["c"], 0)
+

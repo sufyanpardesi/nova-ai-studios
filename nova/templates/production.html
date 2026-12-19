@@ -1,0 +1,51 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Video Production{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}Video Production{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('generator') }} Local production</span>
+    <h1>Video Production</h1>
+    <p>Create projects, plan scripts/scenes, and render locally with FFmpeg (when available). No paid APIs.</p>
+  </div>
+  <div class="page-head__actions">
+    <span class="badge">{{ projects|length }} project{{ '' if projects|length==1 else 's' }}</span>
+    <span class="badge">FFmpeg: {{ 'Available' if ffmpeg_available else 'Not available' }}</span>
+  </div>
+</div>
+<div class="notice">{{ icon('info') }}<div><strong>Local/free workflow.</strong> Rendering uses local FFmpeg if installed. If FFmpeg is missing, render jobs fail honestly with a clear message. No fake progress. <div class="muted">{{ ffmpeg }}</div></div></div>
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head"><div><h2>Create project</h2><p>Start a video project</p></div>{{ icon('plus') }}</div>
+    <div class="card__body">
+      <form method="post" action="{{ url_for('modules.generator_create_project') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field"><span class="field__label">Title</span><input class="input" name="title" required maxlength="120" placeholder="My video project"></label>
+        <label class="field"><span class="field__label">Format</span>
+          <select class="input" name="format">{% for k,v in formats.items() %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select>
+        </label>
+        <label class="field"><span class="field__label">Studio (optional)</span>
+          <select class="input" name="studio_id"><option value="">None</option>{% for s in studios %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+        </label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Create project</button></div>
+      </form>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card__head"><div><h2>Your projects</h2><p>Saved locally</p></div>{{ icon('library') }}</div>
+    <div class="card__body">
+      {% if projects %}
+      <div class="table-wrap"><table class="table"><thead><tr><th>Title</th><th>Status</th><th>Format</th><th>Updated</th><th></th></tr></thead><tbody>
+      {% for p in projects %}
+        <tr><td><strong>{{ p.title }}</strong><div class="muted">{{ p.studio_name or 'No studio' }}</div></td><td>{{ p.status }}</td><td>{{ formats.get(p.format, (p.format,))[0] }}</td><td>{{ p.updated_at|fmt_datetime }}</td><td><a class="btn btn-quiet btn-sm" href="{{ url_for('modules.generator_project', project_id=p.id) }}">Open</a></td></tr>
+      {% endfor %}
+      </tbody></table></div>
+      {% else %}
+      <div class="empty-state"><div class="empty-state__icon">{{ icon('generator') }}</div><h3>No projects yet</h3><p>Create a project to start script/scene planning and local rendering.</p></div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

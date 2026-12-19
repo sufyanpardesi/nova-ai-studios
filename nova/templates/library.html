@@ -1,0 +1,115 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Video Library{% endblock %}
+{% block breadcrumb %}Library{% endblock %}
+{% block page_title %}Video Library{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('library') }} Private media library</span>
+    <h1>Video Library</h1>
+    <p>Upload and manage your own files locally. Files are private to your account.</p>
+  </div>
+  <div class="page-head__actions">
+    <span class="badge">{{ assets|length }} item{{ '' if assets|length == 1 else 's' }}</span>
+    <span class="badge">Storage: {{ (storage_bytes / 1024 / 1024)|round(2) }} MB</span>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('shield') }}
+  <div>
+    <strong>Private by default.</strong> Uploads are stored locally under your account. Allowed types are limited for safety. Max upload size: {{ (max_upload_bytes / 1024 / 1024)|round(1) }} MB.
+  </div>
+</div>
+
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head">
+      <div><h2>Upload file</h2><p>Add media/document to your library</p></div>
+      {{ icon('upload') }}
+    </div>
+    <div class="card__body">
+      <form method="post" action="{{ url_for('modules.library_upload') }}" enctype="multipart/form-data" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">
+          <span class="field__label">File</span>
+          <input class="input" type="file" name="file" required>
+        </label>
+        <label class="field">
+          <span class="field__label">Description (optional)</span>
+          <input class="input" type="text" name="description" maxlength="500" placeholder="Short note">
+        </label>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Upload {{ icon('arrow', 'icon--sm') }}</button>
+        </div>
+        <p class="muted">Allowed: {{ allowed_ext|join(', ') }}</p>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head">
+      <div><h2>Your files</h2><p>Search and manage</p></div>
+      {{ icon('library') }}
+    </div>
+    <div class="card__body">
+      <form method="get" action="{{ url_for('modules.library') }}" class="form-row">
+        <label class="field"><span class="field__label">Search</span><input class="input" type="text" name="q" value="{{ q }}" placeholder="name or description"></label>
+        <label class="field"><span class="field__label">Kind</span>
+          <select class="input" name="kind">
+            <option value="">All</option>
+            {% for k in ['image','video','audio','subtitle','other'] %}
+            <option value="{{ k }}" {% if kind==k %}selected{% endif %}>{{ k }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <button class="btn btn-ghost" type="submit">Filter</button>
+      </form>
+
+      {% if assets %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Name</th><th>Kind</th><th>Size</th><th>Created</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for a in assets %}
+            <tr>
+              <td>
+                <strong>{{ a.original_name }}</strong>
+                {% if a.description %}<div class="muted">{{ a.description }}</div>{% endif %}
+                <div class="muted"><code>{{ a.mime_type }}</code></div>
+              </td>
+              <td>{{ a.kind }}</td>
+              <td>{{ (a.size_bytes / 1024)|round(1) }} KB</td>
+              <td>{{ a.created_at|fmt_datetime }}</td>
+              <td>
+                <div>
+                  <a class="btn btn-quiet btn-sm" href="{{ url_for('modules.library_download', asset_id=a.id) }}">Download</a>
+                  <form method="post" action="{{ url_for('modules.library_rename', asset_id=a.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input class="input" type="text" name="name" value="{{ a.original_name }}">
+                    <button class="btn btn-quiet btn-sm" type="submit">Rename</button>
+                  </form>
+                  <form method="post" action="{{ url_for('modules.library_delete', asset_id=a.id) }}" onsubmit="return confirm('Delete this file?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-quiet btn-sm" type="submit">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state__icon">{{ icon('library') }}</div>
+        <h3>No files yet</h3>
+        <p>Uploaded files will appear here. Only your own files are visible.</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

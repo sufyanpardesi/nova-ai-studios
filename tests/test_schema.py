@@ -11,7 +11,7 @@ from tests.common import NovaTestCase
 class SchemaTests(NovaTestCase):
     def test_schema_version_and_core_tables(self):
         version = self.row("PRAGMA user_version")[0]
-        self.assertEqual(version, 3)
+        self.assertEqual(version, 7)
         tables = {
             row["name"]
             for row in self.rows("SELECT name FROM sqlite_master WHERE type='table'")
@@ -23,6 +23,8 @@ class SchemaTests(NovaTestCase):
             "render_jobs", "approvals", "uploads", "schedules", "audit_log",
             "email_tokens", "login_challenges", "recovery_codes", "oauth_states",
             "rate_limit_events", "youtube_connect_states",
+            "youtube_pending_selections", "channel_snapshots", "channel_videos", "assistant_conversations", "assistant_messages",
+            "project_reviews", "upload_jobs",
         }
         self.assertTrue(expected.issubset(tables), expected - tables)
 
@@ -105,8 +107,8 @@ class SchemaTests(NovaTestCase):
         from nova.db import init_db
 
         info = init_db(self.app.config["DB_PATH"], self.tmp)
-        self.assertEqual(info["version"], 3)
-        self.assertEqual(self.row("PRAGMA user_version")[0], 3)
+        self.assertEqual(info["version"], 7)
+        self.assertEqual(self.row("PRAGMA user_version")[0], 7)
 
 
 if __name__ == "__main__":

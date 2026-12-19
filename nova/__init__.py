@@ -7,10 +7,11 @@ from pathlib import Path
 
 from flask import Flask, make_response, render_template, request
 
-from . import auth, db, google_oauth, navigation, security
-from .config import build_config
+from . import auth, db, google_oauth, navigation, security, scheduler
+from .config import APP_VERSION, build_config
 
-__version__ = "0.1.0"
+# Single source of truth for the version shown by the app, docs and CLI.
+__version__ = APP_VERSION
 
 
 def _fmt_datetime(value, fmt: str = "%d %b %Y, %H:%M UTC") -> str:
@@ -70,6 +71,21 @@ def create_app(test_config: dict | None = None) -> Flask:
     auth.init_app(app)
 
     from .routes import auth_routes, dashboard, modules, public, settings
+    # Phase 4-9 route modules attach their routes to the shared ``modules``
+    # blueprint. Import them before the blueprint is registered.
+    from .routes import (  # noqa: F401
+        assistant,
+        calendar,
+        analytics,
+        history,
+        intelligence,
+        library,
+        production,
+        research,
+        review,
+        studios,
+        uploads,
+    )
 
     app.register_blueprint(public.bp)
     app.register_blueprint(auth_routes.bp)
@@ -136,7 +152,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             "errors/error.html",
             code=413,
             title="Request too large",
-            message="This phase only accepts small text forms. File uploads are not enabled yet.",
+            message="The request exceeded the configured form or upload size limit. Please use a smaller file.",
         ), 413
 
     @app.errorhandler(security.RateLimited)
@@ -164,5 +180,11 @@ def create_app(test_config: dict | None = None) -> Flask:
             title="Something went wrong",
             message="The error was logged without any secret or password. Please try again.",
         ), 500
+
+    # Start local background automation (calendar scheduler + upload worker).
+    # Disabled under TESTING; runs as daemon threads so they do not block shutdown.
+    _loops = scheduler.BackgroundLoops(app)
+    _loops.start()
+    app.extensions["nova_background_loops"] = _loops
 
     return app

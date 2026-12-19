@@ -1,0 +1,89 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Review & Approval{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}Review & Approval{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('check') }} Human review</span>
+    <h1>Review & Approval</h1>
+    <p>Move projects through draft, pending review, approved, or rejected with comments and history.</p>
+  </div>
+  <div class="page-head__actions">
+    <span class="badge">{{ counts.get('awaiting_review', 0) }} pending</span>
+    <span class="badge">{{ counts.get('approved', 0) }} approved</span>
+  </div>
+</div>
+<div class="notice">{{ icon('info') }}<div><strong>No auto-publish.</strong> Approval only changes project review status inside NOVA. Real YouTube publishing remains unavailable.</div></div>
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head"><div><h2>Projects</h2><p>Select a project to review</p></div>{{ icon('check') }}</div>
+    <div class="card__body">
+      <form method="get" action="{{ url_for('modules.review') }}" class="form-row">
+        <label class="field"><span class="field__label">Search</span><input class="input" name="q" value="{{ q }}"></label>
+        <label class="field"><span class="field__label">Status</span>
+          <select class="input" name="status"><option value="">All</option>
+            {% for s in ['draft','awaiting_review','approved','rejected','rendered','in_production','failed','uploaded'] %}
+            <option value="{{ s }}" {% if status_filter==s %}selected{% endif %}>{{ review_statuses.get(s, s) }}</option>{% endfor %}
+          </select>
+        </label>
+        <button class="btn btn-ghost" type="submit">Filter</button>
+      </form>
+      {% if projects %}
+      <div class="table-wrap"><table class="table"><thead><tr><th>Project</th><th>Status</th><th></th></tr></thead><tbody>
+        {% for p in projects %}
+        <tr>
+          <td><strong>{{ p.title }}</strong><div class="muted">{{ p.studio_name or 'No studio' }} · {{ p.format }}</div></td>
+          <td><span class="badge">{{ review_statuses.get(p.status, p.status) }}</span></td>
+          <td><a class="btn btn-quiet btn-sm" href="{{ url_for('modules.review', project=p.id, status=status_filter, q=q) }}">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody></table></div>
+      {% else %}
+      <div class="empty-state"><div class="empty-state__icon">{{ icon('check') }}</div><h3>No projects found</h3><p>Create a project in Content Studios or Video Production first.</p></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><div><h2>Review decision</h2><p>Comment + status change + history</p></div>{{ icon('check') }}</div>
+    <div class="card__body">
+      {% if selected %}
+      <div class="status-list">
+        <div class="status-row"><span>Project</span><strong>{{ selected.title }}</strong></div>
+        <div class="status-row"><span>Current status</span><strong>{{ review_statuses.get(selected.status, selected.status) }}</strong></div>
+        <div class="status-row"><span>Studio</span><strong>{{ selected.studio_name or '—' }}</strong></div>
+        <div class="status-row"><span>Updated</span><strong>{{ selected.updated_at|fmt_datetime }}</strong></div>
+      </div>
+      <div class="form-actions form-actions--tight">
+        {% if selected.studio_slug %}<a class="btn btn-ghost btn-sm" href="{{ url_for('modules.studio_project', slug=selected.studio_slug, project_id=selected.id) }}">Open in Studios</a>{% endif %}
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.generator_project', project_id=selected.id) }}">Open in Production</a>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.calendar') }}">Schedule</a>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.uploads') }}">Upload Manager</a>
+      </div>
+      <form method="post" action="{{ url_for('modules.review_decision', project_id=selected.id) }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field"><span class="field__label">New status</span>
+          <select class="input" name="status">
+            {% for s in allowed %}<option value="{{ s }}">{{ review_statuses.get(s,s) }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field"><span class="field__label">Review comment</span><textarea class="input" name="comment" rows="4" placeholder="Required for approve/reject. Recommended for all decisions."></textarea></label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save review decision</button></div>
+      </form>
+      <h3 class="section-title">Approval / review history</h3>
+      {% if history %}
+      <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Change</th><th>Comment</th></tr></thead><tbody>
+        {% for h in history %}
+        <tr><td>{{ h.created_at|fmt_datetime }}</td><td>{{ review_statuses.get(h.previous_status,h.previous_status) }} → {{ review_statuses.get(h.new_status,h.new_status) }}</td><td>{{ h.comment or '—' }}</td></tr>
+        {% endfor %}
+      </tbody></table></div>
+      {% else %}<p class="form-note">No review history yet.</p>{% endif %}
+      {% else %}
+      <div class="empty-state"><div class="empty-state__icon">{{ icon('check') }}</div><h3>No project selected</h3><p>Select a project to review.</p></div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,210 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Channel Intelligence{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}Channel Intelligence{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('chart') }} Real-data insights</span>
+    <h1>Channel Intelligence</h1>
+    <p>Real metadata and saved snapshots for channels you authorized. No fabricated views, subscribers, or revenue.</p>
+  </div>
+  <div class="page-head__actions">
+    <span class="badge badge--gold">Phase 5</span>
+    <span class="badge">Read-only</span>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('info') }}
+  <div>
+    <strong>Honest data policy.</strong>
+    This page shows only data saved from your authorized YouTube channel connection (or clearly labels unavailable metrics). Live refresh requires owner-configured YouTube OAuth credentials and a real authorized connection.
+    <div class="muted">YouTube status: {{ youtube_status.reason }}</div>
+  </div>
+</div>
+
+{% if not channels %}
+<section class="card">
+  <div class="card__body">
+    <div class="empty-state">
+      <div class="empty-state__icon">{{ icon('youtube') }}</div>
+      <h3>No YouTube channel connected</h3>
+      <p>Connect a channel in <a href="{{ url_for('modules.channels') }}">My Channels</a> first. After connection, you can refresh and save real channel metadata here.</p>
+      <div class="form-actions">
+        <a class="btn btn-primary" href="{{ url_for('modules.channels') }}">Go to My Channels {{ icon('arrow', 'icon--sm') }}</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% else %}
+
+<section class="card">
+  <div class="card__head">
+    <div>
+      <h2>Channel</h2>
+      <p>Select an authorized channel</p>
+    </div>
+    {{ icon('youtube') }}
+  </div>
+  <div class="card__body">
+    <form method="get" action="{{ url_for('modules.intelligence') }}" class="form-row">
+      <label class="field">
+        <span class="field__label">Connected channel</span>
+        <select class="input" name="channel">
+          {% for c in channels %}
+          <option value="{{ c.id }}" {% if selected and c.id == selected.id %}selected{% endif %}>{{ c.title }}{% if c.handle %} ({{ c.handle }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-ghost" type="submit">View</button>
+    </form>
+  </div>
+</section>
+
+{% if selected %}
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>{{ selected.title }}</h2>
+        <p>{{ selected.handle or selected.external_id }}</p>
+      </div>
+      {{ icon('chart') }}
+    </div>
+    <div class="card__body">
+      <div class="status-list">
+        <div class="status-row"><span>Channel ID</span><strong><code>{{ selected.external_id }}</code></strong></div>
+        <div class="status-row"><span>Status</span><strong>{{ selected.status }}</strong></div>
+        <div class="status-row"><span>Connected</span><strong>{{ selected.connected_at|fmt_datetime }}</strong></div>
+        <div class="status-row"><span>Last synced</span><strong>{{ selected.last_synced_at|fmt_datetime if selected.last_synced_at else 'Never' }}</strong></div>
+      </div>
+      {% if selected.description %}
+      <div>
+        <div class="muted">Description (saved metadata)</div>
+        <p>{{ selected.description }}</p>
+      </div>
+      {% endif %}
+      <div class="form-actions">
+        <form method="post" action="{{ url_for('modules.intelligence_refresh') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="channel_id" value="{{ selected.id }}">
+          <button class="btn btn-primary" type="submit">Refresh from YouTube {{ icon('arrow', 'icon--sm') }}</button>
+        </form>
+        <a class="btn btn-ghost" href="{{ url_for('modules.channels') }}">Manage connection</a>
+      </div>
+      <p class="muted">Refresh uses the existing read-only YouTube authorization. If quota/credentials are unavailable, you'll see an honest error and no fake data.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>Statistics (real / labeled)</h2>
+        <p>{% if metrics.captured_at %}Latest snapshot: {{ metrics.captured_at|fmt_datetime }}{% else %}No snapshot yet{% endif %}</p>
+      </div>
+      {{ icon('database') }}
+    </div>
+    <div class="card__body">
+      <div class="status-list">
+        {% for item in metrics.metrics %}
+        <div class="status-row">
+          <span>{{ item.label }}</span>
+          <strong>{% if item.available %}{{ item.value }}{% else %}<span class="muted">{{ item.value }}</span>{% endif %}</strong>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="muted">Unavailable means the authorized API did not return that metric in a saved snapshot. NOVA does not guess.</p>
+    </div>
+  </section>
+</div>
+
+<section class="card mt-16">
+  <div class="card__head">
+    <div>
+      <h2>Saved videos (authorized metadata)</h2>
+      <p>Recent videos saved from the last successful refresh</p>
+    </div>
+    {{ icon('library') }}
+  </div>
+  <div class="card__body">
+    {% if videos %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Published</th>
+            <th>Views</th>
+            <th>Likes</th>
+            <th>Comments</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in videos %}
+          <tr>
+            <td>
+              <strong>{{ v.title or '(untitled)' }}</strong>
+              <div class="muted"><code>{{ v.video_id }}</code></div>
+            </td>
+            <td>{{ v.published_at or '—' }}</td>
+            <td>{{ v.view_count or 'Unavailable' }}</td>
+            <td>{{ v.like_count or 'Unavailable' }}</td>
+            <td>{{ v.comment_count or 'Unavailable' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-state__icon">{{ icon('library') }}</div>
+      <h3>No saved video metadata yet</h3>
+      <p>Use "Refresh from YouTube" to fetch and save real video metadata for this channel. If no credentials/API access are configured, refresh will fail honestly.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card mt-16">
+  <div class="card__head">
+    <div>
+      <h2>Snapshot history</h2>
+      <p>Saved real snapshots (metadata only)</p>
+    </div>
+    {{ icon('history') }}
+  </div>
+  <div class="card__body">
+    {% if snapshots %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Captured</th>
+            <th>Title</th>
+            <th>Metrics</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in snapshots %}
+          <tr>
+            <td>{{ s.captured_at|fmt_datetime }}</td>
+            <td>{{ s.title or '—' }}</td>
+            <td><code>{{ s.metrics_json }}</code></td>
+            <td>{{ s.source }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="muted">No snapshots saved yet.</p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

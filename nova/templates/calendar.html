@@ -1,0 +1,93 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Content Calendar{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}Content Calendar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('calendar') }} Scheduling</span>
+    <h1>Content Calendar</h1>
+    <p>Plan content dates and statuses for your projects. No auto-publishing.</p>
+  </div>
+  <div class="page-head__actions"><span class="badge">{{ items|length }} item{{ '' if items|length==1 else 's' }}</span></div>
+</div>
+<div class="notice">{{ icon('info') }}<div><strong>Local planning only.</strong> Calendar items are user-scoped schedules. They do not publish anything to YouTube.</div></div>
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head"><div><h2>{{ 'Edit schedule' if edit_item else 'Create schedule' }}</h2><p>Date/time, status, project association</p></div>{{ icon('calendar') }}</div>
+    <div class="card__body">
+      <form method="post" action="{{ url_for('modules.calendar_save') }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="item_id" value="{{ edit_item.id if edit_item else '' }}">
+        <label class="field"><span class="field__label">Title</span><input class="input" name="title" required maxlength="120" value="{{ edit_item.title if edit_item else '' }}" placeholder="e.g. Publish Ramadan reminder short"></label>
+        <div class="form-row">
+          <label class="field"><span class="field__label">Date & time</span><input class="input" type="datetime-local" name="scheduled_for" required value="{{ edit_item.scheduled_for if edit_item else '' }}"></label>
+          <label class="field"><span class="field__label">Timezone</span><input class="input" name="timezone" value="{{ edit_item.timezone if edit_item else (g.user['timezone'] if g.user else 'UTC') }}" maxlength="40"></label>
+        </div>
+        <div class="form-row">
+          <label class="field"><span class="field__label">Status</span>
+            <select class="input" name="status">
+              {% for key,label in statuses.items() %}<option value="{{ key }}" {% if edit_item and edit_item.status==key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </label>
+          <label class="field"><span class="field__label">Project (optional)</span>
+            <select class="input" name="project_id">
+              <option value="">No project</option>
+              {% for p in projects %}<option value="{{ p.id }}" {% if edit_item and edit_item.video_project_id==p.id %}selected{% endif %}>{{ p.title }} ({{ p.status }})</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <label class="field"><span class="field__label">Channel (optional)</span>
+          <select class="input" name="channel_id">
+            <option value="">No channel</option>
+            {% for c in channels %}<option value="{{ c.id }}" {% if edit_item and edit_item.channel_id==c.id %}selected{% endif %}>{{ c.title }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field"><span class="field__label">Notes</span><textarea class="input" name="notes" rows="3">{{ edit_item.notes if edit_item else '' }}</textarea></label>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">{{ 'Update schedule' if edit_item else 'Create schedule' }}</button>
+          {% if edit_item %}<a class="btn btn-ghost" href="{{ url_for('modules.calendar') }}">Cancel</a>{% endif %}
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><div><h2>Scheduled items</h2><p>Filter and manage</p></div>{{ icon('calendar') }}</div>
+    <div class="card__body">
+      <form method="get" action="{{ url_for('modules.calendar') }}" class="form-row">
+        <label class="field"><span class="field__label">Search</span><input class="input" name="q" value="{{ q }}"></label>
+        <label class="field"><span class="field__label">Month</span><input class="input" type="month" name="month" value="{{ month }}"></label>
+        <label class="field"><span class="field__label">Status</span>
+          <select class="input" name="status"><option value="">All</option>{% for k,v in statuses.items() %}<option value="{{ k }}" {% if status_filter==k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+        </label>
+        <button class="btn btn-ghost" type="submit">Filter</button>
+      </form>
+      {% if items %}
+      <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Title</th><th>Project</th><th>Status</th><th></th></tr></thead><tbody>
+        {% for item in items %}
+        <tr>
+          <td>{{ item.scheduled_for }}<div class="muted">{{ item.timezone or 'UTC' }}</div></td>
+          <td><strong>{{ item.title }}</strong>{% if item.notes %}<div class="muted">{{ item.notes[:90] }}</div>{% endif %}</td>
+          <td>{{ item.project_title or '—' }}{% if item.channel_title %}<div class="muted">{{ item.channel_title }}</div>{% endif %}</td>
+          <td><span class="badge">{{ statuses.get(item.status, item.status) }}</span></td>
+          <td>
+            <div class="item-actions">
+              <a class="btn btn-quiet btn-sm" href="{{ url_for('modules.calendar', edit=item.id) }}">Edit</a>
+              <form method="post" action="{{ url_for('modules.calendar_delete', item_id=item.id) }}" onsubmit="return confirm('Delete this schedule item?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-quiet btn-sm" type="submit">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody></table></div>
+      {% else %}
+      <div class="empty-state"><div class="empty-state__icon">{{ icon('calendar') }}</div><h3>No scheduled items</h3><p>Create your first calendar entry.</p></div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

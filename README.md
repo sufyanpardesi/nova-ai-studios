@@ -1,21 +1,19 @@
 # NOVA AI Studios
 
 A local, multi-user workspace for planning and producing original YouTube content.
-This repository contains **Phase 1 + Phase 2 + Phase 3 (My Channels)**: foundation,
+This repository contains **Phases 1–9 local implementation baseline** (Phase 3/5 live external APIs still unverified without owner credentials): foundation,
 secure account system, email verification, password recovery, TOTP 2FA, Google OAuth
-sign-in scaffolding, and a read-only YouTube channel connection manager (disabled until
-owner-configured).
+sign-in scaffolding, read-only YouTube channel connection manager, per-studio project workspaces,
+channel-intelligence dashboards, local video production/render workflow, source-recorded research, private media library, and local rule-based Studio Assistant.
 
-> **Not built yet:** YouTube channel connection, content generation, AI video,
-> trend research engine, uploads/automation, analytics. Google sign-in code exists
-> but is **disabled by default** and must not be claimed live until real credentials
-> and a real browser OAuth flow are tested.
+> **Status (honest):** Phases 1–2 are implemented locally. Phase 3/5 YouTube OAuth/API flows are implemented and mock-tested but **live UNVERIFIED** without real owner credentials/browser flow. Phase 4 studio workspaces are implemented locally. Phase 6 video production is implemented locally (project/script/scene/subtitle workflow + actual FFmpeg local render when available; no paid AI APIs). Phase 7 research is implemented locally (manual/source-recorded, search/filter/export; no fake trends). Phase 8 library is implemented locally (private uploads/download/rename/delete/search/validation). Phase 9 assistant is implemented locally (rule-based, uses user workspace data, conversation history; no external AI provider).
 
 - **Stack:** Python 3.10+ (tested on 3.14.10), Flask 3.1.3, standard-library `sqlite3`
 - **Runtime dependencies:** Flask only
 - **Network calls at runtime:** none by default (Google OAuth / SMTP only when explicitly configured)
-- **Database:** local SQLite, WAL mode, foreign keys enforced, schema v2 migrations
-- **Tests:** `python -m unittest discover -s tests -p 'test_*.py' -v` (see [docs/TESTING.md](docs/TESTING.md))
+- **Database:** local SQLite, WAL mode, foreign keys enforced, schema v6.
+  Additive migrations preserve data (v1→v2→v3→v4→v5→v6; v6 adds render metadata + assistant conversation tables).
+- **Tests:** `197 passed` (latest full run in this environment, 2026-12-19) via `python -m unittest discover -s tests -p 'test_*.py' -v` (see [docs/TESTING.md](docs/TESTING.md))
 
 ## Quick start
 
@@ -54,9 +52,15 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 | JSON data export and permanent account deletion | Live |
 | Audit log visible in Security & Privacy | Live |
 | 14-entry navigation and per-module "coming soon" pages | Live |
-| Content studio catalog (8 studios, none active) | Live |
-| Channel manager, trends, calendar, generator, library, review, uploads, analytics | Not built (Phase 3–8) |
-| YouTube API, video rendering, AI/voice engines | Not built |
+| Content studio catalog (8 studios) + project workspaces (Phase 4) | Live locally (create/edit/list projects per studio; no generation/upload automation) |
+| YouTube channel manager (Phase 3) | Implemented in code (local/mock verified); live OAuth unverified |
+| Channel intelligence (Phase 5) | Implemented locally (saved snapshots, real metrics/unavailable labels, authorized video metadata, refresh/error/quota handling; live API unverified) |
+| Video production (Phase 6) | Implemented locally (project/script/scene/subtitle workflow; local FFmpeg render when available; no paid AI APIs) |
+| Trend research (Phase 7) | Implemented locally (source-recorded manual research, search/filter/export; no fake trends) |
+| Library (Phase 8) | Implemented locally (private upload/download/rename/delete/search, validation, user isolation) |
+| Review/Upload queue/History/Analytics/Calendar (Phase 8) | Coming soon (planned pages only; no upload/publish workflow) |
+| Studio assistant (Phase 9) | Implemented locally (rule-based, user-data context, conversation history; no external AI provider) |
+| YouTube upload/publish, AI/voice engines, paid APIs | Not built |
 
 ## Documentation
 

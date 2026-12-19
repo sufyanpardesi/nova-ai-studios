@@ -43,7 +43,7 @@ class PublicPageTests(NovaTestCase):
         html = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
         self.assertIn("One platform. Multiple studios.", html)
-        self.assertIn("Phase 2 foundation is live", html)
+        self.assertIn("Phase 9 foundation is live", html)
         self.assertIn("Google sign-in", html)
         self.assertIn("Not configured", html)
         self.assertIn("not affiliated with Google or YouTube", html)
@@ -76,7 +76,7 @@ class PublicPageTests(NovaTestCase):
         self.assertEqual(response.status_code, 200)
         payload = json.loads(response.get_data(as_text=True))
         self.assertEqual(payload["status"], "ok")
-        self.assertEqual(payload["phase"], 2)
+        self.assertEqual(payload["phase"], 9)
         self.assertEqual(payload["database"], "ok")
         self.assertNotIn("secret", response.get_data(as_text=True).lower())
 
@@ -130,13 +130,19 @@ class AuthenticatedPageTests(NovaTestCase):
         self.assertIn("No channel connected", html)
         self.assertIn("Studio overview", html)
 
-    def test_module_pages_are_clearly_coming_soon(self):
-        for path in MODULE_PATHS:
+    def test_module_pages_are_live_and_honest(self):
+        # Phase 8 modules are now implemented locally (no fake data / no real publishing).
+        phase8 = ["/app/calendar", "/app/review", "/app/uploads", "/app/history", "/app/analytics"]
+        for path in phase8:
             response = self.client.get(path)
             html = response.get_data(as_text=True)
-            self.assertIn("Not active yet", html, path)
-            self.assertIn("No simulated data", html, path)
-            self.assertIn("Why it is empty", html, path)
+            self.assertEqual(response.status_code, 200, path)
+            self.assertNotIn("Not active yet", html, path)
+            self.assertNotIn("Why it is empty", html, path)
+        for path in ["/app/trends", "/app/generator", "/app/library"]:
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            self.assertNotIn("Not active yet", response.get_data(as_text=True), path)
 
     def test_channels_page_is_honest_and_read_only(self):
         response = self.client.get("/app/channels")
@@ -148,14 +154,14 @@ class AuthenticatedPageTests(NovaTestCase):
         self.assertNotIn("Not active yet", html)
         self.assertNotIn("access_token", html.lower().replace("no access token", ""))
 
-    def test_studios_page_lists_catalog_and_no_active_studio(self):
+    def test_studios_page_lists_catalog_and_workspace_state(self):
         response = self.client.get("/app/studios")
         html = response.get_data(as_text=True)
-        self.assertIn("Eight studios. One private workspace.", html)
+        self.assertIn("Choose a studio. Build a real project.", html)
         self.assertIn("Islamic Studio", html)
         self.assertIn("Cartoon &amp; Animation Studio", html)
-        self.assertIn("0 active", html)
-        self.assertEqual(html.count("Not active"), 8)  # one per studio card
+        self.assertIn("Phase 4 (local workspace)", html)
+        self.assertNotIn("Phase 4 has not started", html)
 
     def test_settings_and_security_pages_render_real_state(self):
         settings = self.client.get("/app/settings").get_data(as_text=True)

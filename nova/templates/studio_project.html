@@ -1,0 +1,137 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}{{ project.title }} · {{ studio.name }}{% endblock %}
+{% block breadcrumb %}Studios / {{ studio.name }} / Project{% endblock %}
+{% block page_title %}{{ project.title }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('studio') }} {{ studio.name }}</span>
+    <h1>{{ project.title }}</h1>
+    <p>Manage this project's plan and source notes. Saved locally to your account.</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.studio_detail', slug=studio.slug) }}">{{ icon('arrow', 'icon--sm') }} Back to {{ studio.name }}</a>
+    <span class="badge">{{ statuses.get(project.status, project.status) }}</span>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('shield') }}
+  <div>
+    <strong>Source-first reminder.</strong>
+    Keep references real and verifiable. For religious content, never invent Quran/Hadith text or sources. This page does not auto-generate or publish content.
+  </div>
+</div>
+
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>Project details</h2>
+        <p>Update the plan before moving to production</p>
+      </div>
+      {{ icon('settings') }}
+    </div>
+    <div class="card__body">
+      <form method="post" action="{{ url_for('modules.studio_project_update', slug=studio.slug, project_id=project.id) }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">
+          <span class="field__label">Title</span>
+          <input class="input" type="text" name="title" maxlength="120" required value="{{ project.title }}" />
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span class="field__label">Status</span>
+            <select class="input" name="status">
+              {% for key, label in statuses.items() %}
+              <option value="{{ key }}" {% if project.status == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="field">
+            <span class="field__label">Format</span>
+            <select class="input" name="format">
+              {% for key, label in formats.items() %}
+              <option value="{{ key }}" {% if project.format == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label class="field">
+            <span class="field__label">Language</span>
+            <select class="input" name="language">
+              {% for key, label in languages.items() %}
+              <option value="{{ key }}" {% if project.language == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="field">
+            <span class="field__label">Template</span>
+            <select class="input" name="template_key">
+              {% for key, label in templates %}
+              <option value="{{ key }}" {% if project.template_key == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field__label">Description</span>
+          <textarea class="input" name="description" rows="4" maxlength="2000">{{ project.description }}</textarea>
+        </label>
+        <label class="field">
+          <span class="field__label">Source / reference notes</span>
+          <textarea class="input" name="source_notes" rows="6" maxlength="4000" placeholder="Record verified sources, references, and checks.">{{ project.source_notes }}</textarea>
+        </label>
+        <div class="form-actions">
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.review', project=project.id) }}">Review</a>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.calendar') }}">Calendar</a>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.uploads') }}">Upload Manager</a>
+          <button class="btn btn-primary" type="submit">Save changes {{ icon('check', 'icon--sm') }}</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <div class="dash-col">
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>Project record</h2>
+          <p>Read-only metadata</p>
+        </div>
+        {{ icon('database') }}
+      </div>
+      <div class="card__body">
+        <div class="status-list">
+          <div class="status-row"><span>Project ID</span><strong><code>{{ project.id }}</code></strong></div>
+          <div class="status-row"><span>Studio</span><strong>{{ studio.name }}</strong></div>
+          <div class="status-row"><span>Created</span><strong>{{ project.created_at|fmt_datetime }}</strong></div>
+          <div class="status-row"><span>Last updated</span><strong>{{ project.updated_at|fmt_datetime }}</strong></div>
+          <div class="status-row"><span>Format</span><strong>{{ formats.get(project.format, project.format) }}</strong></div>
+          <div class="status-row"><span>Language</span><strong>{{ languages.get(project.language, project.language) }}</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <h2>What happens next</h2>
+          <p>Honest scope</p>
+        </div>
+        {{ icon('info') }}
+      </div>
+      <div class="card__body">
+        <ul class="bullet-list">
+          <li>{{ icon('check') }}<span>This project is stored locally and scoped to your account.</span></li>
+          <li>{{ icon('clock') }}<span>Script/scene production tools (Phase 6) and upload flows (Phase 8) are separate modules and not automatic from this page.</span></li>
+          <li>{{ icon('shield') }}<span>Review source notes before production, especially for religious or factual content.</span></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

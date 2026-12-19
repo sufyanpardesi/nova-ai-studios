@@ -19,6 +19,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from . import db, token_crypto
+from .config import APP_VERSION
+
+USER_AGENT = f"NOVA-AI-Studios/{APP_VERSION}"
 
 YOUTUBE_READONLY_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 MAX_RESPONSE_BYTES = 512 * 1024
@@ -51,7 +54,8 @@ def status(config) -> YouTubeStatus:
     key = token_crypto.load_key(config.get("TOKEN_ENCRYPTION_KEY"))
     key_ready = key is not None
 
-    if flag and configured and key_ready:
+    # Always return a status so the UI can show Connect button even when unconfigured.
+    if configured and key_ready and flag:
         reason = (
             "YouTube connection is configured. Real owner browser OAuth is still required "
             "before claiming a live YouTube connection works."
@@ -64,7 +68,7 @@ def status(config) -> YouTubeStatus:
     elif flag and not configured:
         reason = (
             "YouTube OAuth was requested but client credentials or redirect URI are missing. "
-            "The flow stays disabled."
+            "The flow stays disabled — Connect button is shown so owner can configure."
         )
     elif configured and key_ready:
         reason = (
@@ -77,6 +81,7 @@ def status(config) -> YouTubeStatus:
         )
     else:
         reason = "YouTube connection is not configured. No OAuth request is sent to Google."
+        # Show Connect button so owner can enter credentials.
     return YouTubeStatus(
         configured=configured,
         enabled=bool(flag and configured and key_ready),
@@ -135,7 +140,7 @@ def _post_form(config, url: str, data: dict) -> dict:
         headers={
             "Content-Type": "application/x-www-form-urlencoded",
             "Accept": "application/json",
-            "User-Agent": "NOVA-AI-Studios/0.3",
+            "User-Agent": USER_AGENT,
         },
     )
     return _read_json_request(request)
@@ -149,7 +154,7 @@ def _get_json(config, url: str, *, headers: dict | None = None) -> dict:
         url,
         headers={
             "Accept": "application/json",
-            "User-Agent": "NOVA-AI-Studios/0.3",
+            "User-Agent": USER_AGENT,
             **(headers or {}),
         },
     )
@@ -651,3 +656,313 @@ def sync_channel(config, user_id: str, channel_id: str) -> dict:
     upsert_channels(user_id, connection_id, [match])
     updated = get_user_channel(user_id, channel_id)
     return dict(updated) if updated else dict(row)
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 completion: explicit channel selection
+# ---------------------------------------------------------------------------
+
+def _sanitize_candidate(item: dict) -> dict:
+    """Keep only public metadata returned by the API; never store tokens here."""
+
+    return {
+        "channel_id": str(item.get("channel_id") or "")[:128],
+        "title": str(item.get("title") or "")[:120],
+        "handle": str(item.get("handle") or "")[:120],
+        "description": str(item.get("description") or "")[:1000],
+        "thumbnail_url": str(item.get("thumbnail_url") or "")[:500],
+        "channel_url": str(item.get("channel_url") or "")[:500],
+    }
+
+
+def create_pending_selection(user_id: str, connection_id: str, candidates: list[dict], ttl_seconds: int) -> str:
+    """Store the channels found after OAuth so the user can choose which to save."""
+
+    clean = [_sanitize_candidate(item) for item in candidates]
+    clean = [item for item in clean if item["channel_id"]]
+    now_dt = _now()
+    now = now_dt.isoformat(timespec="seconds")
+    expires = (now_dt + timedelta(seconds=int(ttl_seconds))).isoformat(timespec="seconds")
+    selection_id = "yps_" + uuid.uuid4().hex
+    db.execute(
+        """INSERT INTO youtube_pending_selections
+           (id, user_id, connection_id, candidates_json, created_at, expires_at, used_at)
+           VALUES (?, ?, ?, ?, ?, ?, NULL)""",
+        (selection_id, user_id, connection_id, json.dumps(clean), now, expires),
+    )
+    return selection_id
+
+
+def get_pending_selection(selection_id: str, user_id: str):
+    """Return an unused, unexpired, user-owned pending selection."""
+
+    if not selection_id:
+        return None
+    return db.query_one(
+        """SELECT p.* FROM youtube_pending_selections p
+           JOIN oauth_connections o
+             ON o.id = p.connection_id AND o.user_id = p.user_id AND o.provider = 'youtube'
+           WHERE p.id = ? AND p.user_id = ? AND p.used_at IS NULL AND p.expires_at > ?""",
+        (selection_id, user_id, _now_iso()),
+    )
+
+
+def consume_pending_selection(selection_id: str, user_id: str):
+    """Atomically claim a pending selection so it cannot be replayed."""
+
+    conn = db.get_db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            """SELECT p.* FROM youtube_pending_selections p
+               JOIN oauth_connections o
+                 ON o.id = p.connection_id AND o.user_id = p.user_id AND o.provider = 'youtube'
+               WHERE p.id = ? AND p.user_id = ? AND p.used_at IS NULL AND p.expires_at > ?""",
+            (selection_id, user_id, _now_iso()),
+        ).fetchone()
+        if row is not None:
+            cursor = conn.execute(
+                "UPDATE youtube_pending_selections SET used_at = ? WHERE id = ? AND used_at IS NULL",
+                (_now_iso(), row["id"]),
+            )
+            if cursor.rowcount != 1:
+                row = None
+        conn.commit()
+        return row
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def discard_pending_selection(connection_id: str, user_id: str) -> None:
+    db.execute(
+        "DELETE FROM youtube_pending_selections WHERE connection_id = ? AND user_id = ?",
+        (connection_id, user_id),
+    )
+
+
+def discard_connection(config, user_id: str, connection_id: str) -> None:
+    """Best-effort revoke and remove an unused YouTube connection.
+
+    Used when the user cancels or selects no channels. Any saved channels remain
+    untouched; the connection row is only removed when no channel references it.
+    """
+    conn_row = _get_connection(connection_id, user_id)
+    if conn_row is None:
+        discard_pending_selection(connection_id, user_id)
+        return
+    aad = _aad(connection_id, user_id)
+    token = None
+    try:
+        token = _decrypt_token(config, conn_row["refresh_token_encrypted"], aad=aad)
+    except Exception:
+        token = None
+    if not token:
+        try:
+            token = _decrypt_token(config, conn_row["access_token_encrypted"], aad=aad)
+        except Exception:
+            token = None
+    revoke_token_best_effort(config, token)
+
+    conn = db.get_db()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        remaining = conn.execute(
+            "SELECT COUNT(*) AS c FROM channels WHERE user_id = ? AND oauth_connection_id = ?",
+            (user_id, connection_id),
+        ).fetchone()["c"]
+        if remaining == 0:
+            conn.execute(
+                "DELETE FROM oauth_connections WHERE id = ? AND user_id = ? AND provider = 'youtube'",
+                (connection_id, user_id),
+            )
+        conn.execute(
+            "DELETE FROM youtube_pending_selections WHERE connection_id = ? AND user_id = ?",
+            (connection_id, user_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+
+
+def selected_candidates(row, submitted_ids: list[str]) -> list[dict]:
+    """Validate submitted channel ids strictly against the stored candidates."""
+
+    try:
+        candidates = json.loads(row["candidates_json"] or "[]")
+    except Exception:
+        return []
+    if not isinstance(candidates, list):
+        return []
+    allowed = {str(value) for value in submitted_ids}
+    chosen: list[dict] = []
+    seen: set[str] = set()
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        cid = str(item.get("channel_id") or "")
+        if cid in allowed and cid not in seen:
+            seen.add(cid)
+            chosen.append(_sanitize_candidate(item))
+    return chosen
+
+# ---------------------------------------------------------------------------
+# Phase 5: channel intelligence (read-only, real API data only)
+# ---------------------------------------------------------------------------
+
+
+def fetch_channel_detail(config, access_token: str, channel_external_id: str) -> dict:
+    """Fetch real channel snippet+statistics for one authorized channel."""
+
+    base = (config.get("YOUTUBE_API_BASE") or "https://www.googleapis.com/youtube/v3").rstrip("/")
+    params = {
+        "part": "snippet,statistics",
+        "id": channel_external_id,
+        "maxResults": "1",
+    }
+    url = f"{base}/channels?{urllib.parse.urlencode(params)}"
+    payload = _get_json(config, url, headers=_auth_headers(access_token))
+    status_code = payload.get("_http_status", 200)
+    if status_code == 401:
+        raise YouTubeError("unauthorized", "YouTube access token was not accepted.", needs_reauth=True)
+    if status_code == 403:
+        reason = ""
+        try:
+            reason = payload["error"]["errors"][0]["reason"]
+        except Exception:
+            reason = str(payload.get("error") or "forbidden")
+        if reason in {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"}:
+            raise YouTubeError("quota_exceeded", "YouTube API quota limit reached. No data was changed. Try again later.")
+        raise YouTubeError("forbidden", "YouTube API access was denied for this request. Check API/scopes configuration.")
+    if status_code >= 400:
+        raise YouTubeError("api_error", "YouTube API request failed. Please try again.")
+    items = payload.get("items")
+    if not isinstance(items, list) or not items:
+        raise YouTubeError("channel_not_accessible", "This YouTube channel is not accessible with the current authorization.", needs_reauth=True)
+    item = items[0] if isinstance(items[0], dict) else {}
+    snippet = item.get("snippet") if isinstance(item.get("snippet"), dict) else {}
+    stats = item.get("statistics") if isinstance(item.get("statistics"), dict) else {}
+    thumbs = snippet.get("thumbnails") if isinstance(snippet.get("thumbnails"), dict) else {}
+    thumb = ""
+    for key in ("medium", "default", "high"):
+        part = thumbs.get(key)
+        if isinstance(part, dict) and part.get("url"):
+            thumb = str(part["url"])[:500]
+            break
+    out = {
+        "channel_id": str(item.get("id") or channel_external_id),
+        "title": str(snippet.get("title") or "").strip()[:120],
+        "description": str(snippet.get("description") or "").strip()[:1000],
+        "handle": str(snippet.get("customUrl") or "").strip()[:120],
+        "thumbnail_url": thumb,
+        "statistics": {},
+    }
+    for key in ("viewCount", "subscriberCount", "videoCount", "hiddenSubscriberCount"):
+        val = stats.get(key)
+        if val is not None and val != "":
+            out["statistics"][key] = str(val)
+    return out
+
+
+def fetch_recent_videos(config, access_token: str, channel_external_id: str, *, max_results: int = 10) -> list[dict]:
+    """Fetch recent public video metadata for an authorized channel.
+
+    Uses read-only YouTube Data API endpoints. Returns only fields present in
+    API responses; missing stats are left empty (never fabricated).
+    """
+
+    base = (config.get("YOUTUBE_API_BASE") or "https://www.googleapis.com/youtube/v3").rstrip("/")
+    max_results = max(1, min(int(max_results or 10), 25))
+    params = {
+        "part": "snippet",
+        "channelId": channel_external_id,
+        "type": "video",
+        "order": "date",
+        "maxResults": str(max_results),
+    }
+    url = f"{base}/search?{urllib.parse.urlencode(params)}"
+    payload = _get_json(config, url, headers=_auth_headers(access_token))
+    status_code = payload.get("_http_status", 200)
+    if status_code == 401:
+        raise YouTubeError("unauthorized", "YouTube access token was not accepted.", needs_reauth=True)
+    if status_code == 403:
+        reason = ""
+        try:
+            reason = payload["error"]["errors"][0]["reason"]
+        except Exception:
+            reason = str(payload.get("error") or "forbidden")
+        if reason in {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"}:
+            raise YouTubeError("quota_exceeded", "YouTube API quota limit reached. No data was changed. Try again later.")
+        raise YouTubeError("forbidden", "YouTube API access was denied for this request. Check API/scopes configuration.")
+    if status_code >= 400:
+        raise YouTubeError("api_error", "YouTube API request failed. Please try again.")
+    items = payload.get("items")
+    if not isinstance(items, list):
+        raise YouTubeError("invalid_response", "YouTube API returned an invalid video list.")
+    videos: list[dict] = []
+    video_ids: list[str] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        id_obj = item.get("id") if isinstance(item.get("id"), dict) else {}
+        vid = str(id_obj.get("videoId") or "").strip()
+        snippet = item.get("snippet") if isinstance(item.get("snippet"), dict) else {}
+        if not vid:
+            continue
+        thumbs = snippet.get("thumbnails") if isinstance(snippet.get("thumbnails"), dict) else {}
+        thumb = ""
+        for key in ("medium", "default", "high"):
+            part = thumbs.get(key)
+            if isinstance(part, dict) and part.get("url"):
+                thumb = str(part["url"])[:500]
+                break
+        videos.append({
+            "video_id": vid,
+            "title": str(snippet.get("title") or "").strip()[:200],
+            "description": str(snippet.get("description") or "").strip()[:1000],
+            "published_at": str(snippet.get("publishedAt") or "").strip()[:40],
+            "thumbnail_url": thumb,
+            "view_count": "",
+            "like_count": "",
+            "comment_count": "",
+        })
+        video_ids.append(vid)
+
+    # Best-effort statistics enrichment via videos.list (read-only). If this fails
+    # with quota/auth, propagate the error so caller can show honest state.
+    if video_ids:
+        params2 = {"part": "statistics", "id": ",".join(video_ids), "maxResults": str(len(video_ids))}
+        url2 = f"{base}/videos?{urllib.parse.urlencode(params2)}"
+        payload2 = _get_json(config, url2, headers=_auth_headers(access_token))
+        status2 = payload2.get("_http_status", 200)
+        if status2 == 401:
+            raise YouTubeError("unauthorized", "YouTube access token was not accepted.", needs_reauth=True)
+        if status2 == 403:
+            reason = ""
+            try:
+                reason = payload2["error"]["errors"][0]["reason"]
+            except Exception:
+                reason = str(payload2.get("error") or "forbidden")
+            if reason in {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"}:
+                raise YouTubeError("quota_exceeded", "YouTube API quota limit reached. No data was changed. Try again later.")
+            raise YouTubeError("forbidden", "YouTube API access was denied for this request. Check API/scopes configuration.")
+        if status2 >= 400:
+            raise YouTubeError("api_error", "YouTube API request failed. Please try again.")
+        items2 = payload2.get("items")
+        stats_by_id: dict[str, dict] = {}
+        if isinstance(items2, list):
+            for it in items2:
+                if not isinstance(it, dict):
+                    continue
+                vid = str(it.get("id") or "").strip()
+                st = it.get("statistics") if isinstance(it.get("statistics"), dict) else {}
+                if vid:
+                    stats_by_id[vid] = st
+        for v in videos:
+            st = stats_by_id.get(v["video_id"], {})
+            for src, dst in (("viewCount", "view_count"), ("likeCount", "like_count"), ("commentCount", "comment_count")):
+                val = st.get(src)
+                if val is not None and val != "":
+                    v[dst] = str(val)
+    return videos

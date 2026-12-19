@@ -1,0 +1,108 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Select YouTube channels{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}Select channels{% endblock %}
+
+{% block content %}
+<div class="module-hero">
+  <div class="module-hero__icon">{{ icon('youtube') }}</div>
+  <div>
+    <span class="eyebrow">Channel selection</span>
+    <h1>Select channels to connect</h1>
+    <p>Authorization completed. Choose which channels you want NOVA to save. NOVA will only store the channels you select. No channel is saved until you confirm.</p>
+    <div class="module-meta">
+      <span class="badge badge--gold">Read-only access</span>
+      <span class="badge badge--off">No YouTube changes</span>
+    </div>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('info') }}
+  <div>
+    <strong>Your choice matters</strong>
+    Only the selected channels will be saved to your NOVA account. If you cancel or select nothing, the authorization is discarded and no channel data is kept.
+  </div>
+</div>
+
+<section class="card mt-20">
+  <div class="card__head">
+    <div>
+      <h2>Channels found on this Google authorization</h2>
+      <p>These are channels returned by the official YouTube API for the account you just authorized.</p>
+    </div>
+    <span class="badge badge--gold">{{ candidates|length }}</span>
+  </div>
+  <div class="card__body">
+    {% if candidates %}
+    <form method="post" action="{{ url_for('modules.youtube_select_confirm') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="selection_id" value="{{ selection_id }}">
+
+      <div class="gap-16-grid">
+        {% for ch in candidates %}
+        <label class="card channel-card" style="display:block; cursor:pointer;">
+          <div class="card__body channel-card__body">
+            <div class="channel-thumb">
+              {% if ch.thumbnail_url %}
+                <img src="{{ ch.thumbnail_url }}" alt="{{ ch.title }} thumbnail">
+              {% else %}
+                {{ icon('youtube') }}
+              {% endif %}
+            </div>
+            <div class="channel-main">
+              <div class="channel-title-row">
+                <h3 style="margin:0;">{{ ch.title or 'Untitled channel' }}</h3>
+                <span class="badge badge--off">Found</span>
+              </div>
+              <p class="form-note mb-10">{{ ch.description[:180] ~ ('…' if ch.description|length > 180 else '') if ch.description else 'No channel description returned by YouTube.' }}</p>
+              <div class="status-list">
+                <div class="status-row"><span>Channel ID</span><strong class="break-anywhere">{{ ch.channel_id }}</strong></div>
+                <div class="status-row"><span>Handle / custom URL</span><strong>{{ ch.handle or '—' }}</strong></div>
+                {% if ch.channel_url %}
+                <div class="status-row"><span>Channel URL</span><strong>{{ ch.channel_url }}</strong></div>
+                {% endif %}
+              </div>
+              <div class="mt-16">
+                <label style="display:flex; gap:10px; align-items:center;">
+                  <input type="checkbox" name="channel_ids" value="{{ ch.channel_id }}" checked>
+                  <span>Save this channel to my NOVA account</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+
+      <div class="safety-note safety-note--gold mt-20">
+        {{ icon('shield') }}
+        <span>NOVA will store only selected channel metadata and encrypted authorization tokens server-side. Access tokens and refresh tokens are never shown in the browser.</span>
+      </div>
+
+      <div class="form-actions mt-16">
+        <button class="btn btn-primary" type="submit">{{ icon('check') }} Save selected channels</button>
+      </div>
+    </form>
+
+    <form method="post" action="{{ url_for('modules.youtube_select_cancel') }}" class="mt-16">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="selection_id" value="{{ selection_id }}">
+      <button class="btn btn-ghost" type="submit">Cancel and discard authorization</button>
+    </form>
+    {% else %}
+      <div class="empty-state p-24-0">
+        <div class="empty-state__icon">{{ icon('youtube') }}</div>
+        <h3>No channels were returned</h3>
+        <p>Google authorized successfully, but no YouTube channel was available for this account. No channel data was saved.</p>
+      </div>
+      <form method="post" action="{{ url_for('modules.youtube_select_cancel') }}" class="mt-16">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="selection_id" value="{{ selection_id }}">
+        <button class="btn btn-ghost" type="submit">Discard authorization</button>
+      </form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -7,6 +7,8 @@ honest and inactive.
 
 from __future__ import annotations
 
+import json
+
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask import g
 
@@ -89,6 +91,8 @@ def youtube_callback():
         return redirect(url_for("modules.channels"))
 
     code = request.args.get("code", "")
+    connection_id = None
+    token_payload = None
     try:
         token_payload = youtube.exchange_code(current_app.config, code, state_row["code_verifier"])
         connection_id = youtube.create_connection_record(g.user["id"])
@@ -97,10 +101,20 @@ def youtube_callback():
         access_token = str(token_payload.get("access_token") or "")
         channels_found = youtube.fetch_my_channels(current_app.config, access_token)
     except youtube.YouTubeError as exc:
+        if connection_id:
+            try:
+                youtube.discard_connection(current_app.config, g.user["id"], connection_id)
+            except Exception:
+                current_app.logger.exception("youtube callback cleanup failed")
         db.audit(g.user["id"], "youtube.connect_failed", f"code={exc.code}", ip_hash())
         flash(exc.message, "error")
         return redirect(url_for("modules.channels"))
     except Exception:
+        if connection_id:
+            try:
+                youtube.discard_connection(current_app.config, g.user["id"], connection_id)
+            except Exception:
+                current_app.logger.exception("youtube callback cleanup failed")
         current_app.logger.exception("youtube callback failed")
         db.audit(g.user["id"], "youtube.connect_failed", "code=unexpected", ip_hash())
         flash("YouTube connection could not be completed. Please try again.", "error")
@@ -108,14 +122,7 @@ def youtube_callback():
 
     if not channels_found:
         # No channel accessible: do not keep dangling token connection.
-        try:
-            youtube.revoke_token_best_effort(current_app.config, token_payload.get("refresh_token") or token_payload.get("access_token"))
-        except Exception:
-            pass
-        db.execute(
-            "DELETE FROM oauth_connections WHERE id = ? AND user_id = ? AND provider = 'youtube'",
-            (connection_id, g.user["id"]),
-        )
+        youtube.discard_connection(current_app.config, g.user["id"], connection_id)
         db.audit(g.user["id"], "youtube.no_channel", "OAuth succeeded but no YouTube channel was accessible.", ip_hash())
         flash(
             "Google authorization succeeded, but no YouTube channel was found for this Google account. "
@@ -124,20 +131,91 @@ def youtube_callback():
         )
         return redirect(url_for("modules.channels"))
 
-    saved_ids = youtube.upsert_channels(g.user["id"], connection_id, channels_found)
-    # If connection row ended up unused (shouldn't happen), clean it up.
-    remaining = db.query_one(
-        "SELECT COUNT(*) AS c FROM channels WHERE user_id = ? AND oauth_connection_id = ?",
-        (g.user["id"], connection_id),
+    # Explicit selection: authorization alone does not save channels.
+    selection_id = youtube.create_pending_selection(
+        g.user["id"],
+        connection_id,
+        channels_found,
+        current_app.config["YOUTUBE_SELECTION_TTL_SECONDS"],
     )
-    if remaining and remaining["c"] == 0:
-        db.execute(
-            "DELETE FROM oauth_connections WHERE id = ? AND user_id = ? AND provider = 'youtube'",
-            (connection_id, g.user["id"]),
-        )
+    db.audit(
+        g.user["id"],
+        "youtube.selection_pending",
+        f"Found {len(channels_found)} channel(s); awaiting user selection.",
+        ip_hash(),
+    )
+    return redirect(url_for("modules.youtube_select", selection_id=selection_id))
 
-    db.audit(g.user["id"], "youtube.connected", f"Connected {len(saved_ids)} channel(s).", ip_hash())
-    flash(f"Connected {len(saved_ids)} YouTube channel(s). Read-only access only; no YouTube changes were made.", "success")
+
+@bp.get("/channels/select")
+@auth.login_required
+def youtube_select(selection_id: str = ""):
+    selection_id = request.args.get("selection_id", selection_id)
+    row = youtube.get_pending_selection(selection_id, g.user["id"])
+    if row is None:
+        flash("That channel selection is invalid or has expired. Please connect again.", "error")
+        return redirect(url_for("modules.channels"))
+    try:
+        candidates = json.loads(row["candidates_json"] or "[]")
+    except Exception:
+        candidates = []
+    if not isinstance(candidates, list):
+        candidates = []
+    return render_template(
+        "channels_select.html",
+        module=MODULES["channels"],
+        selection_id=row["id"],
+        candidates=candidates,
+        expires_at=row["expires_at"],
+    )
+
+
+@bp.post("/channels/select/confirm")
+@auth.login_required
+def youtube_select_confirm():
+    limiter().hit("oauth", f"ip:{client_ip()}")
+    limiter().hit("oauth", f"user:{g.user['id']}")
+    selection_id = request.form.get("selection_id", "")
+    row = youtube.consume_pending_selection(selection_id, g.user["id"])
+    if row is None:
+        db.audit(g.user["id"], "youtube.selection_rejected", "Invalid, expired or replayed selection.", ip_hash())
+        flash("That channel selection is invalid or has expired. Please connect again.", "error")
+        return redirect(url_for("modules.channels"))
+
+    connection_id = row["connection_id"]
+    submitted = request.form.getlist("channel_ids")
+    chosen = youtube.selected_candidates(row, submitted)
+    if not chosen:
+        # No channel chosen: revoke best-effort and clean up unused authorization.
+        youtube.discard_connection(current_app.config, g.user["id"], connection_id)
+        db.audit(g.user["id"], "youtube.selection_empty", "User selected no channels; authorization discarded.", ip_hash())
+        flash("No channels were saved. No authorization was kept.", "info")
+        return redirect(url_for("modules.channels"))
+
+    saved_ids = youtube.upsert_channels(g.user["id"], connection_id, chosen)
+    youtube.discard_pending_selection(connection_id, g.user["id"])
+    db.audit(g.user["id"], "youtube.connected", f"User selected {len(saved_ids)} channel(s).", ip_hash())
+    flash(
+        f"Saved {len(saved_ids)} selected YouTube channel(s). Access is read-only; NOVA never changes YouTube.",
+        "success",
+    )
+    return redirect(url_for("modules.channels"))
+
+
+@bp.post("/channels/select/cancel")
+@auth.login_required
+def youtube_select_cancel():
+    limiter().hit("oauth", f"ip:{client_ip()}")
+    limiter().hit("oauth", f"user:{g.user['id']}")
+    selection_id = request.form.get("selection_id", "")
+    row = youtube.consume_pending_selection(selection_id, g.user["id"])
+    if row is None:
+        db.audit(g.user["id"], "youtube.selection_rejected", "Invalid, expired or replayed cancel.", ip_hash())
+        return redirect(url_for("modules.channels"))
+    connection_id = row["connection_id"]
+    youtube.discard_connection(current_app.config, g.user["id"], connection_id)
+    db.audit(g.user["id"], "youtube.selection_cancelled", "User cancelled channel selection.", ip_hash())
+    flash("YouTube connection was cancelled. No channel data was saved.", "info")
     return redirect(url_for("modules.channels"))
 
 
@@ -193,59 +271,6 @@ def youtube_sync(channel_id: str):
     return redirect(url_for("modules.channels"))
 
 
-@bp.get("/trends")
-@auth.login_required
-def trends():
-    return _module_page("trends")
-
-
-@bp.get("/calendar")
-@auth.login_required
-def calendar():
-    return _module_page("calendar")
-
-
-@bp.get("/generator")
-@auth.login_required
-def generator():
-    return _module_page("generator")
-
-
-@bp.get("/library")
-@auth.login_required
-def library():
-    return _module_page("library")
-
-
-@bp.get("/review")
-@auth.login_required
-def review():
-    return _module_page("review")
-
-
-@bp.get("/uploads")
-@auth.login_required
-def uploads():
-    return _module_page("uploads")
-
-
-@bp.get("/history")
-@auth.login_required
-def history():
-    return _module_page("history")
-
-
-@bp.get("/analytics")
-@auth.login_required
-def analytics():
-    return _module_page("analytics")
-
-
-@bp.get("/studios")
-@auth.login_required
-def studios():
-    return render_template(
-        "studios.html",
-        studios=services.studio_catalog(),
-        google=google_oauth.status(current_app.config),
-    )
+# Phase 4-9 routes are implemented in sibling route modules that attach to
+# this same blueprint (studios, intelligence, production, research, library,
+# assistant, review, calendar, uploads/history, analytics).

@@ -152,12 +152,12 @@ def feature_status() -> list[dict[str, Any]]:
 
     return [
         {"phase": 1, "name": "Foundation and dashboard", "state": "Delivered"},
-        {"phase": 2, "name": "Authentication, email and account protection", "state": "Delivered; live Google credentials still required"},
-        {"phase": 3, "name": "YouTube channel manager", "state": "Implemented (read-only connect/list/disconnect); real OAuth needs owner credentials"},
-        {"phase": 4, "name": "Content studios", "state": "Not started"},
-        {"phase": 5, "name": "Channel intelligence", "state": "Not started"},
-        {"phase": 6, "name": "AI video production", "state": "Not started"},
-        {"phase": 7, "name": "Trend research engine", "state": "Not started"},
-        {"phase": 8, "name": "Library and upload manager", "state": "Not started"},
-        {"phase": 9, "name": "Studio assistant", "state": "Not started"},
+        {"phase": 2, "name": "Authentication, email and account protection", "state": "Delivered (local). Live Google OAuth still needs owner config/verification"},
+        {"phase": 3, "name": "YouTube channel manager", "state": "Implemented locally (read-only connect/select/list/disconnect/sync). Live YouTube OAuth/API unverified without owner credentials"},
+        {"phase": 4, "name": "Content studios", "state": "Delivered locally (studio project workspaces, templates, source notes; no generation/upload automation)"},
+        {"phase": 5, "name": "Channel intelligence", "state": "Delivered locally (saved metadata/snapshots/video list, refresh flow). Live YouTube API/OAuth unverified"},
+        {"phase": 6, "name": "AI video production", "state": "Delivered locally as basic workflow (script/scene/subtitle + FFmpeg local render when available; no paid AI APIs)"},
+        {"phase": 7, "name": "Trend research engine", "state": "Delivered locally (source-recorded research, search/filter/export; no fake trends; no live trend API)"},
+        {"phase": 8, "name": "Library and upload manager", "state": "Delivered locally (library + review/approval + calendar + upload manager queue/history + analytics). No real YouTube publishing; external live integrations unverified"},
+        {"phase": 9, "name": "Studio assistant", "state": "Delivered locally (rule-based, uses user workspace data, conversation history; no external AI provider)"},
     ]

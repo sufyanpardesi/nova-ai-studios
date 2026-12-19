@@ -20,9 +20,12 @@
     <a class="nav-item {{ 'is-active' if is_active }}" href="{{ url_for(item.endpoint) }}" {% if is_active %}aria-current="page"{% endif %}>
       <svg class="icon" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='img/icons.svg') }}#i-{{ item.icon }}"></use></svg>
       <span>{{ item.label }}</span>
-      {% if item.phase and item.phase > 1 %}
+      {% if item.phase and item.phase > 1 and not item.live %}
       <span class="nav-dot" title="Planned for Phase {{ item.phase }}"></span>
       <span class="sr-only">Planned for Phase {{ item.phase }}</span>
+      {% elif item.live %}
+      <span class="nav-dot" title="Implemented (Phase {{ item.phase }})"></span>
+      <span class="sr-only">Implemented</span>
       {% endif %}
     </a>
     {% endfor %}

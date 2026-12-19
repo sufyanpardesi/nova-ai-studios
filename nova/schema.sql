@@ -1,4 +1,5 @@
--- NOVA AI Studios - schema version 3 (Phase 3 YouTube channel connection)
+-- NOVA AI Studios - schema version 7 (Phases 3-8: channel selection, studios,
+-- production, research, library and upload management; Phase 8 calendar/review/upload manager/history/analytics)
 --
 -- Ownership rules:
 --   * Every user-owned row carries user_id NOT NULL with ON DELETE CASCADE.
@@ -10,6 +11,9 @@
 -- recovery codes, pending login challenges, OAuth state/nonce/PKCE records and
 -- a database-backed rate-limit event table.
 -- Phase 3 additions: YouTube connect state table and widened OAuth provider support.
+-- Phase 4-8 additions: project description/language/source/template fields, script scene
+-- and subtitle fields, research source fields, asset metadata, channel snapshots and
+-- a user-bound pending channel-selection table.
 
 CREATE TABLE users (
     id TEXT PRIMARY KEY,
@@ -140,10 +144,17 @@ CREATE TABLE research_records (
     source_name TEXT NOT NULL,
     source_url TEXT NOT NULL DEFAULT '',
     retrieved_at TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT '',
+    language TEXT NOT NULL DEFAULT 'en',
+    summary TEXT NOT NULL DEFAULT '',
+    relevance TEXT NOT NULL DEFAULT '',
+    source_verified INTEGER NOT NULL DEFAULT 0 CHECK (source_verified IN (0, 1)),
     notes TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT '',
     FOREIGN KEY (channel_id, user_id) REFERENCES channels (id, user_id) ON DELETE CASCADE
 );
+CREATE INDEX idx_research_user_topic ON research_records (user_id, topic);
 
 CREATE TABLE scripts (
     id TEXT PRIMARY KEY,
@@ -153,11 +164,16 @@ CREATE TABLE scripts (
     title TEXT NOT NULL,
     language TEXT NOT NULL DEFAULT 'en',
     body TEXT NOT NULL DEFAULT '',
+    scenes TEXT NOT NULL DEFAULT '',
+    narration TEXT NOT NULL DEFAULT '',
+    storyboard TEXT NOT NULL DEFAULT '',
+    subtitle_text TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'in_review', 'approved', 'rejected', 'archived')),
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (channel_id, user_id) REFERENCES channels (id, user_id) ON DELETE CASCADE
 );
+CREATE INDEX idx_scripts_user ON scripts (user_id, updated_at DESC);
 
 CREATE TABLE media_assets (
     id TEXT PRIMARY KEY,
@@ -165,10 +181,17 @@ CREATE TABLE media_assets (
     kind TEXT NOT NULL CHECK (kind IN ('image', 'video', 'audio', 'voice', 'subtitle', 'other')),
     storage_path TEXT NOT NULL DEFAULT '',
     mime_type TEXT NOT NULL DEFAULT '',
+    original_name TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL DEFAULT 0,
+    checksum TEXT NOT NULL DEFAULT '',
+    project_id TEXT,
+    privacy_status TEXT NOT NULL DEFAULT 'private' CHECK (privacy_status = 'private'),
+    description TEXT NOT NULL DEFAULT '',
     license TEXT NOT NULL DEFAULT '',
     attribution TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
 );
+CREATE INDEX idx_media_user_kind ON media_assets (user_id, kind, created_at DESC);
 
 CREATE TABLE video_projects (
     id TEXT PRIMARY KEY,
@@ -177,6 +200,10 @@ CREATE TABLE video_projects (
     studio_id TEXT REFERENCES studios (id) ON DELETE SET NULL,
     script_id TEXT REFERENCES scripts (id) ON DELETE SET NULL,
     title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    language TEXT NOT NULL DEFAULT 'en',
+    source_notes TEXT NOT NULL DEFAULT '',
+    template_key TEXT NOT NULL DEFAULT '',
     format TEXT NOT NULL DEFAULT 'short_9x16' CHECK (format IN ('short_9x16', 'long_16x9')),
     status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'in_production', 'awaiting_review', 'approved', 'rejected', 'rendered', 'uploaded', 'failed')),
     created_at TEXT NOT NULL,
@@ -195,6 +222,10 @@ CREATE TABLE render_jobs (
     created_at TEXT NOT NULL,
     started_at TEXT,
     finished_at TEXT,
+    output_path TEXT NOT NULL DEFAULT '',
+    progress INTEGER NOT NULL DEFAULT 0,
+    output_asset_id TEXT,
+    config_json TEXT NOT NULL DEFAULT '{}',
     FOREIGN KEY (video_project_id, user_id) REFERENCES video_projects (id, user_id) ON DELETE CASCADE
 );
 
@@ -211,29 +242,64 @@ CREATE TABLE approvals (
 CREATE TABLE uploads (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    channel_id TEXT NOT NULL,
+    channel_id TEXT,
     video_project_id TEXT,
-    status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'uploading', 'uploaded', 'failed')),
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    tags TEXT NOT NULL DEFAULT '',
+    destination TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'uploading', 'uploaded', 'failed', 'cancelled')),
     privacy_status TEXT NOT NULL DEFAULT 'private' CHECK (privacy_status = 'private'),
     youtube_video_id TEXT,
     error_message TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     uploaded_at TEXT,
+    scheduled_for TEXT,
+    updated_at TEXT NOT NULL DEFAULT '',
     FOREIGN KEY (channel_id, user_id) REFERENCES channels (id, user_id) ON DELETE CASCADE,
     FOREIGN KEY (video_project_id, user_id) REFERENCES video_projects (id, user_id) ON DELETE CASCADE
 );
+CREATE INDEX idx_uploads_user ON uploads (user_id, status, created_at DESC);
 
 CREATE TABLE schedules (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    channel_id TEXT NOT NULL,
+    channel_id TEXT,
     video_project_id TEXT,
+    title TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    timezone TEXT NOT NULL DEFAULT 'UTC',
     scheduled_for TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'cancelled', 'done')),
     created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT '',
     FOREIGN KEY (channel_id, user_id) REFERENCES channels (id, user_id) ON DELETE CASCADE,
     FOREIGN KEY (video_project_id, user_id) REFERENCES video_projects (id, user_id) ON DELETE CASCADE
 );
+CREATE INDEX idx_schedules_user_time ON schedules (user_id, scheduled_for);
+
+CREATE TABLE project_reviews (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    video_project_id TEXT NOT NULL,
+    previous_status TEXT NOT NULL DEFAULT '',
+    new_status TEXT NOT NULL DEFAULT '',
+    comment TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (video_project_id, user_id) REFERENCES video_projects (id, user_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_project_reviews_project ON project_reviews (user_id, video_project_id, created_at DESC);
+
+CREATE TABLE upload_jobs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    upload_id TEXT NOT NULL REFERENCES uploads (id) ON DELETE CASCADE,
+    action TEXT NOT NULL DEFAULT 'queued',
+    status TEXT NOT NULL DEFAULT 'queued',
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX idx_upload_jobs_upload ON upload_jobs (user_id, upload_id, created_at DESC);
 
 CREATE TABLE audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -307,6 +373,77 @@ CREATE TABLE youtube_connect_states (
 );
 CREATE INDEX idx_youtube_connect_states_user ON youtube_connect_states (user_id, used_at);
 CREATE INDEX idx_youtube_connect_states_expiry ON youtube_connect_states (expires_at);
+
+-- Phase 3 channel selection: candidates are public channel metadata only.
+CREATE TABLE youtube_pending_selections (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    connection_id TEXT NOT NULL REFERENCES oauth_connections (id) ON DELETE CASCADE,
+    candidates_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    used_at TEXT
+);
+CREATE INDEX idx_youtube_pending_user ON youtube_pending_selections (user_id, used_at);
+CREATE INDEX idx_youtube_pending_expiry ON youtube_pending_selections (expires_at);
+
+-- Phase 5 real-data snapshots (only fields returned by the authorised API).
+CREATE TABLE channel_snapshots (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    channel_id TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    thumbnail_url TEXT NOT NULL DEFAULT '',
+    metrics_json TEXT NOT NULL DEFAULT '{}',
+    source TEXT NOT NULL DEFAULT 'youtube_data_api',
+    FOREIGN KEY (channel_id, user_id) REFERENCES channels (id, user_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_channel_snapshots_user ON channel_snapshots (user_id, channel_id, captured_at DESC);
+
+-- Phase 5: saved authorized video metadata (read-only YouTube API results).
+CREATE TABLE channel_videos (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    channel_id TEXT NOT NULL,
+    video_id TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    published_at TEXT NOT NULL DEFAULT '',
+    thumbnail_url TEXT NOT NULL DEFAULT '',
+    view_count TEXT NOT NULL DEFAULT '',
+    like_count TEXT NOT NULL DEFAULT '',
+    comment_count TEXT NOT NULL DEFAULT '',
+    captured_at TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'youtube_data_api',
+    FOREIGN KEY (channel_id, user_id) REFERENCES channels (id, user_id) ON DELETE CASCADE,
+    UNIQUE (user_id, channel_id, video_id)
+);
+CREATE INDEX idx_channel_videos_user ON channel_videos (user_id, channel_id, published_at DESC);
+
+-- Phase 6-9: assistant history (user-isolated).
+CREATE TABLE assistant_conversations (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT 'New conversation',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (id, user_id)
+);
+CREATE INDEX idx_assistant_conv_user ON assistant_conversations (user_id, updated_at DESC);
+
+CREATE TABLE assistant_messages (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('user','assistant','system')),
+    content TEXT NOT NULL DEFAULT '',
+    provider TEXT NOT NULL DEFAULT 'local',
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (conversation_id, user_id) REFERENCES assistant_conversations (id, user_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_assistant_msg_conv ON assistant_messages (conversation_id, user_id, created_at);
 
 CREATE TABLE rate_limit_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

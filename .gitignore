@@ -23,3 +23,10 @@ venv/
 .idea/
 .DS_Store
 *.log
+
+# Local Python Worker tooling (project-local binaries, not source)
+.tools/
+.wheels/
+
+# Editor/stale source backups
+*.bak

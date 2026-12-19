@@ -1,0 +1,160 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}Analytics{% endblock %}
+{% block breadcrumb %}Studio{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon('chart') }} Real data only</span>
+    <h1>Analytics</h1>
+    <p>Local workspace metrics from your NOVA database. No fabricated views, subscribers, revenue, or engagement numbers.</p>
+  </div>
+</div>
+<div class="notice">{{ icon('info') }}<div><strong>Unavailable data is shown clearly.</strong> YouTube performance metrics appear only when real snapshots exist from authorized API responses. Missing metrics are not guessed.</div></div>
+
+<div class="overview-grid">
+  <div class="stat"><div class="stat__label">Projects</div><div class="stat__value">{{ totals.projects }}</div></div>
+  <div class="stat"><div class="stat__label">Channels</div><div class="stat__value">{{ totals.channels }}</div></div>
+  <div class="stat"><div class="stat__label">Uploads</div><div class="stat__value">{{ totals.uploads }}</div></div>
+  <div class="stat"><div class="stat__label">Schedules</div><div class="stat__value">{{ totals.schedules }}</div></div>
+  <div class="stat"><div class="stat__label">Assets</div><div class="stat__value">{{ totals.assets }}</div></div>
+  <div class="stat"><div class="stat__label">Research</div><div class="stat__value">{{ totals.research }}</div></div>
+</div>
+
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head"><div><h2>Project status (real counts)</h2><p>From video_projects table</p></div>{{ icon('chart') }}</div>
+    <div class="card__body">
+      {% for row in charts.projects %}
+      <div class="chart-row">
+        <div class="chart-row__label">{{ row.label }}</div>
+        <strong class="chart-row__value">{{ row.value }}</strong>
+        <div class="chart-bar chart-bar--projects"><span class="chart-bar__fill" data-width="{{ (row.value * 100 / maxes.projects)|round(1) }}%"></span></div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><div><h2>Upload queue (real counts)</h2><p>From uploads table</p></div>{{ icon('upload') }}</div>
+    <div class="card__body">
+      {% for row in charts.uploads %}
+      <div class="chart-row">
+        <div class="chart-row__label">{{ row.label }}</div>
+        <strong class="chart-row__value">{{ row.value }}</strong>
+        <div class="chart-bar chart-bar--uploads"><span class="chart-bar__fill" data-width="{{ (row.value * 100 / maxes.uploads)|round(1) }}%"></span></div>
+      </div>
+      {% endfor %}
+      <p class="form-note">"Uploaded" here means marked/uploaded in local records, not proof of real YouTube publish unless separately verified.</p>
+    </div>
+  </section>
+</div>
+
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head"><div><h2>Calendar status (real counts)</h2><p>From schedules table</p></div>{{ icon('calendar') }}</div>
+    <div class="card__body">
+      {% for row in charts.schedules %}
+      <div class="chart-row">
+        <div class="chart-row__label">{{ row.label }}</div>
+        <strong class="chart-row__value">{{ row.value }}</strong>
+        <div class="chart-bar chart-bar--schedules"><span class="chart-bar__fill" data-width="{{ (row.value * 100 / maxes.schedules)|round(1) }}%"></span></div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head"><div><h2>Recent local activity</h2><p>Projects and uploads</p></div>{{ icon('history') }}</div>
+    <div class="card__body">
+      <h3 class="section-title">Recent projects</h3>
+      {% if recent_projects %}
+      <ul class="bullet-list">{% for p in recent_projects %}<li>{{ icon('check') }}<span><strong>{{ p.title }}</strong> — {{ p.status }} ({{ p.updated_at|fmt_datetime }})</span></li>{% endfor %}</ul>
+      {% else %}<p class="form-note">No projects yet.</p>{% endif %}
+      <h3 class="section-title">Recent uploads</h3>
+      {% if recent_uploads %}
+      <ul class="bullet-list">{% for u in recent_uploads %}<li>{{ icon('upload') }}<span><strong>{{ u.title or '(untitled)' }}</strong> — {{ u.status }} {% if u.project_title %}({{ u.project_title }}){% endif %}</span></li>{% endfor %}</ul>
+      {% else %}<p class="form-note">No upload records yet.</p>{% endif %}
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card__head"><div><h2>Channel snapshot metrics (real API snapshots only)</h2><p>Only saved snapshot data is shown. No fabricated YouTube analytics.</p></div>{{ icon('chart') }}</div>
+  <div class="card__body">
+    {% if snapshots %}
+    <div class="table-wrap"><table class="table"><thead><tr><th>Captured</th><th>Channel</th><th>Available metrics</th></tr></thead><tbody>
+      {% for s in snapshots %}
+      <tr>
+        <td>{{ s.captured_at|fmt_datetime }}</td>
+        <td>{{ s.channel_title }}</td>
+        <td>
+          {% if s.metrics %}
+            {% for k,v in s.metrics.items() %}<span class="badge">{{ k }}: {{ v }}</span> {% endfor %}
+          {% else %}
+            <span class="muted">Unavailable — no metrics collected in this snapshot.</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody></table></div>
+    {% else %}
+    <div class="empty-state"><div class="empty-state__icon">{{ icon('chart') }}</div><h3>No channel snapshots yet</h3><p>Connect a channel and refresh Channel Intelligence to collect real snapshots. Until then, YouTube performance metrics are unavailable (not guessed).</p></div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card__head"><div><h2>Background Automation Status</h2><p>Local scheduler and upload worker (no external services).</p></div>{{ icon('chart') }}</div>
+  <div class="card__body">
+    <div class="status-list">
+      <div class="status-row"><span>Background loops</span><strong>{{ 'Running' if background_running else 'Stopped (testing mode)' }}</strong></div>
+      <div class="status-row"><span>Poll interval</span><strong>30 seconds</strong></div>
+      <div class="status-row"><span>Max upload retries</span><strong>3</strong></div>
+      <div class="status-row"><span>YouTube publishing</span><strong>Not implemented (local tracking only)</strong></div>
+    </div>
+    <p class="form-note">The calendar scheduler automatically marks due schedules as done and can auto-create upload items. The upload worker processes queued uploads through a simulated local pipeline. No real YouTube API calls are made.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card__head"><div><h2>Recent Upload Worker Jobs</h2><p>Real local job history from upload_jobs table.</p></div>{{ icon('upload') }}</div>
+  <div class="card__body">
+    {% if recent_upload_jobs %}
+    <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Upload</th><th>Action</th><th>Status</th><th>Detail</th></tr></thead><tbody>
+      {% for j in recent_upload_jobs %}
+      <tr>
+        <td>{{ j.created_at|fmt_datetime }}</td>
+        <td>{{ j.upload_title or j.upload_id[:12] }}</td>
+        <td>{{ j.action }}</td>
+        <td><span class="badge">{{ j.status }}</span></td>
+        <td>{{ j.detail or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody></table></div>
+    {% else %}
+    <div class="empty-state"><div class="empty-state__icon">{{ icon('upload') }}</div><h3>No upload jobs yet</h3><p>Create an upload item in Upload Manager to see worker job history.</p></div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card__head"><div><h2>Recent Calendar Executions</h2><p>Real local execution history from audit log.</p></div>{{ icon('calendar') }}</div>
+  <div class="card__body">
+    {% if recent_schedule_executions %}
+    <div class="table-wrap"><table class="table"><thead><tr><th>When</th><th>Event</th><th>Detail</th></tr></thead><tbody>
+      {% for e in recent_schedule_executions %}
+      <tr>
+        <td>{{ e.created_at|fmt_datetime }}</td>
+        <td>{{ e.event }}</td>
+        <td>{{ e.detail or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody></table></div>
+    {% else %}
+    <div class="empty-state"><div class="empty-state__icon">{{ icon('calendar') }}</div><h3>No schedule executions yet</h3><p>Create a schedule with a past due time in Content Calendar to see automatic execution.</p></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

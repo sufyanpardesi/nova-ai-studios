@@ -1,0 +1,139 @@
+{% extends "app_base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}{{ studio.name }}{% endblock %}
+{% block breadcrumb %}Studios / {{ studio.name }}{% endblock %}
+{% block page_title %}{{ studio.name }}{% endblock %}
+{% set studio_icons = {
+  'islamic': 'book', 'cartoon': 'children', 'story': 'studio', 'comedy': 'laugh',
+  'facts': 'bulb', 'motivation': 'flame', 'trending': 'trend', 'custom': 'palette'
+} %}
+
+{% block content %}
+<div class="page-head">
+  <div class="page-head__copy">
+    <span class="eyebrow">{{ icon(studio_icons.get(studio.slug, 'studio')) }} {{ studio.name }}</span>
+    <h1>{{ studio.name }}</h1>
+    <p>{{ studio.tagline }}</p>
+  </div>
+  <div class="page-head__actions">
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('modules.studios') }}">{{ icon('arrow', 'icon--sm') }} All studios</a>
+    <span class="badge badge--gold">{{ projects|length }} project{{ '' if projects|length == 1 else 's' }}</span>
+  </div>
+</div>
+
+<div class="notice">
+  {{ icon('info') }}
+  <div>
+    <strong>Local project workspace.</strong>
+    This studio saves project plans to your account. It does not generate videos, fetch live trends, or publish anything automatically.
+    {% if studio.slug == 'islamic' %}
+    <span class="badge badge--gold" style="margin-left:8px;">Source verification required</span>
+    {% endif %}
+  </div>
+</div>
+
+<div class="detail-grid">
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>Create a project</h2>
+        <p>Start with a clear title and source notes</p>
+      </div>
+      {{ icon('plus') }}
+    </div>
+    <div class="card__body">
+      <form method="post" action="{{ url_for('modules.studio_create_project', slug=studio.slug) }}" class="form-stack">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="field">
+          <span class="field__label">Project title</span>
+          <input class="input" type="text" name="title" maxlength="120" required placeholder="e.g. Morning reminder: gratitude" />
+        </label>
+        <div class="form-row">
+          <label class="field">
+            <span class="field__label">Format</span>
+            <select class="input" name="format">
+              {% for key, label in formats.items() %}
+              <option value="{{ key }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="field">
+            <span class="field__label">Language</span>
+            <select class="input" name="language">
+              {% for key, label in languages.items() %}
+              <option value="{{ key }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field__label">Template</span>
+          <select class="input" name="template_key">
+            {% for key, label in templates %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__label">Description (optional)</span>
+          <textarea class="input" name="description" rows="3" maxlength="2000" placeholder="What is this project about?"></textarea>
+        </label>
+        <label class="field">
+          <span class="field__label">Source / reference notes (optional)</span>
+          <textarea class="input" name="source_notes" rows="4" maxlength="4000" placeholder="List sources, references, or verification notes. For religious content, record exact verified sources."></textarea>
+        </label>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">Create project {{ icon('arrow', 'icon--sm') }}</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card__head">
+      <div>
+        <h2>Your projects</h2>
+        <p>Saved in this studio workspace</p>
+      </div>
+      {{ icon('library') }}
+    </div>
+    <div class="card__body">
+      {% if projects %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Status</th>
+              <th>Format</th>
+              <th>Updated</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in projects %}
+            <tr>
+              <td>
+                <strong>{{ p.title }}</strong>
+                <div class="muted">{{ languages.get(p.language, p.language) }} · {{ p.template_key }}</div>
+              </td>
+              <td><span class="badge">{{ statuses.get(p.status, p.status) }}</span></td>
+              <td>{{ formats.get(p.format, p.format) }}</td>
+              <td>{{ p.updated_at|fmt_datetime }}</td>
+              <td><a class="btn btn-quiet btn-sm" href="{{ url_for('modules.studio_project', slug=studio.slug, project_id=p.id) }}">Open</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <div class="empty-state__icon">{{ icon('studio') }}</div>
+        <h3>No projects yet</h3>
+        <p>Create your first project for {{ studio.name }}. It will be saved privately to your account.</p>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

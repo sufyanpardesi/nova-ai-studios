@@ -116,10 +116,10 @@ class MigrationTests(unittest.TestCase):
         finally:
             connection.close()
 
-    def test_v1_to_v2_preserves_rows_and_backs_up_first(self):
+    def test_v1_to_current_preserves_rows_and_backs_up_first(self):
         info = init_db(self.db_path, self.backups)
         self.assertEqual(info["version"], SCHEMA_VERSION)
-        self.assertEqual(SCHEMA_VERSION, 3)
+        self.assertEqual(SCHEMA_VERSION, 7)
         self.assertIsNotNone(info["backup"])
         backup = Path(info["backup"])
         self.assertTrue(backup.exists())
@@ -140,7 +140,7 @@ class MigrationTests(unittest.TestCase):
         connection = sqlite3.connect(self.db_path)
         connection.row_factory = sqlite3.Row
         try:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 7)
             user = connection.execute("SELECT * FROM users").fetchone()
             self.assertEqual(user["id"], "usr_legacy")
             self.assertEqual(user["email"], "legacy@example.com")
@@ -148,9 +148,19 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(user["totp_enabled"], 0)
             self.assertEqual(user["totp_last_step"], 0)
             self.assertIsNotNone(user["email_verified_at"])
-            # Phase 3 migration also applied.
+            # Phase 3/4/8 migrations also applied.
             tables = {r[0] for r in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertIn("youtube_connect_states", tables)
+            self.assertIn("youtube_pending_selections", tables)
+            self.assertIn("channel_snapshots", tables)
+            self.assertIn("project_reviews", tables)
+            self.assertIn("upload_jobs", tables)
+            sched_cols = {row[1] for row in connection.execute("PRAGMA table_info(schedules)")}
+            upload_cols = {row[1] for row in connection.execute("PRAGMA table_info(uploads)")}
+            self.assertIn("title", sched_cols)
+            self.assertIn("updated_at", sched_cols)
+            self.assertIn("destination", upload_cols)
+            self.assertIn("tags", upload_cols)
             session = connection.execute("SELECT * FROM sessions").fetchone()
             self.assertEqual(session["auth_method"], "password")
             self.assertEqual(
@@ -176,7 +186,7 @@ class MigrationTests(unittest.TestCase):
         # The migration is idempotent and must not create a second backup.
         again = init_db(self.db_path, self.backups)
         self.assertIsNone(again["backup"])
-        self.assertEqual(again["version"], 3)
+        self.assertEqual(again["version"], 7)
 
     def test_newer_schema_is_refused(self):
         connection = sqlite3.connect(self.db_path)
@@ -202,10 +212,10 @@ class MigrationTests(unittest.TestCase):
         self.assertTrue(Path(first).exists())
         self.assertTrue(Path(second).exists())
 
-    def test_fresh_database_is_v2_without_backup(self):
+    def test_fresh_database_is_current_without_backup(self):
         fresh = self.tmp / "fresh.db"
         info = init_db(fresh, self.backups)
-        self.assertEqual(info["version"], 3)
+        self.assertEqual(info["version"], 7)
         self.assertFalse(info["backup"] and os.path.exists(info["backup"]))
         self.assertIn("totp_secret", self._columns_for(fresh, "users"))
 

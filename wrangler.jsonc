@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "nova-ai-studios",
+  "main": "worker/entry.py",
+  "compatibility_date": "2026-12-18",
+  "compatibility_flags": ["python_workers"],
+
+  // M1: no D1 database is created or bound here. The Flask app still uses a
+  // file-backed SQLite database inside the ephemeral Python Workers filesystem
+  // during local compatibility checks (not :memory:). D1 migration belongs
+  // to a later phase.
+  "vars": {
+    "NOVA_PUBLIC_BASE_URL": "https://REPLACE-WITH-YOUR-SUBDOMAIN.workers.dev",
+    "NOVA_COOKIE_SECURE": "1"
+  }
+
+  // NOVA_SECRET_KEY is a Worker Secret, not a config value.
+  // Set it out-of-band with: wrangler secret put NOVA_SECRET_KEY
+  // No real secret value is written to this file (or to worker/entry.py).
+
+  // M1 keeps Flask's own /static/* serving so existing template URLs
+  // (url_for('static', ...)) are not broken. Static Assets migration is M8.
+}
